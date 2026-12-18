@@ -9,10 +9,6 @@
     "license": "MIT",
     "repositories": [
         {
-            "type": "composer",
-            "url": "https://composer.dev-applied3.com"
-        },
-        {
             "type": "vcs",
             "url": "https://github.com/laravel-shift/laravel-typescript.git"
         }
