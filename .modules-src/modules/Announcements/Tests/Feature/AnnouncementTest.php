@@ -204,6 +204,24 @@ test('an action label without a url is rejected', function () {
         ->assertJsonPath('errors.action_url.0', 'The button link field is required when button label is present.');
 });
 
+test('the button link must be a web address or a page in the app', function () {
+    // The banner opens an http(s) link in the browser and routes a /path in the
+    // app. Anything else used to save and then do nothing when clicked.
+    $post = fn (string $url) => $this->actingAs($this->user)->postJson('/api/v1/announcements', [
+        'title'        => 'Linked',
+        'body'         => 'Body',
+        'action_label' => 'Open',
+        'action_url'   => $url,
+    ]);
+
+    $post('not a link')
+        ->assertStatus(422)
+        ->assertJsonPath('errors.action_url.0', 'Enter a web address starting with https:// or a page in this app starting with /.');
+
+    $post('https://example.com/changelog')->assertCreated();
+    $post('/settings')->assertCreated();
+});
+
 test('the authoring endpoints are gated', function () {
     Gate::define('manage-announcements', fn () => false);
 

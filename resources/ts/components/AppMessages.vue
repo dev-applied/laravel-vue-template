@@ -1,7 +1,9 @@
 <template>
-  <div
-    class="app-messages"
-  >
+  <!-- At the bottom of the page area, beside the side menu rather than on
+       it (mainRect gives the menu's width). At the top they covered a
+       dialog's title and close button and the page header, and at the bottom
+       left of the window they covered the menu. -->
+  <div class="app-messages">
     <v-row
       v-for="(message, index) in messages"
       :key="index + '-message'"
@@ -29,14 +31,17 @@ export default defineComponent({
     const {mainRect} = useLayout()
 
     return {
-      mainRect
+      mainRect,
     }
   },
   computed: {
     ...mapState(useMessageStore, ["messages"]),
-    topOffset(): string {
-      return `${this.mainRect.top}px`
-    }
+    leftOffset(): string {
+      return `${this.mainRect.left}px`
+    },
+    bottomOffset(): string {
+      return `${this.mainRect.bottom}px`
+    },
   },
 })
 </script>
@@ -47,11 +52,10 @@ export default defineComponent({
 >
 .app-messages {
   position: fixed;
-  top: calc(v-bind(topOffset) + 12px);
-  left: calc(100% / 2);
-  transform: translate(-50%, 0);
-  max-width: 600px;
-  width: 100%;
+  bottom: calc(v-bind(bottomOffset) + 16px);
+  left: calc(v-bind(leftOffset) + 16px);
+  max-width: 400px;
+  width: calc(100% - v-bind(leftOffset) - 32px);
   z-index: 99000;
 }
 </style>

@@ -19,6 +19,10 @@ export const ROUTES = {
 
 RouteDesigner.setNotFound("Error404Page").layout('Empty')
 
+// The site root showed the 404 page. Send it to the dashboard, whose
+// Authentication middleware sends a signed-out visitor to sign in.
+RouteDesigner.redirect("/", "/dashboard")
+
 // ─── Module routes ─────────────────────────────────────────────────────────
 // Every module ships modules/<Name>/resources/ts/routes.ts. Importing it
 // registers the module's routes against RouteDesigner (each module declares

@@ -1,6 +1,6 @@
 <template>
   <v-btn
-    :aria-label="favorited ? `Remove ${label} from favourites` : `Add ${label} to favourites`"
+    :aria-label="favorited ? `Remove ${label} from favorites` : `Add ${label} to favorites`"
     :aria-pressed="favorited"
     :color="favorited ? 'warning' : undefined"
     :density="density"

@@ -8,7 +8,7 @@
         @click="goBack"
       />
       <h1 class="text-headline-large ml-2">
-        {{ isEdit ? 'Edit Item' : 'New Item' }}
+        {{ isEdit ? (canEdit ? 'Edit Item' : 'Item') : 'New Item' }}
       </h1>
     </div>
 
@@ -17,7 +17,17 @@
       max-width="720"
       class="mx-auto"
     >
+      <!-- ItemPolicy lets only the owner change an item. Someone else sees it
+           read-only instead of a Save that always failed with a 403. -->
+      <v-alert
+        v-if="!canEdit"
+        type="info"
+        variant="tonal"
+        class="ma-4 mb-0"
+        text="Only this item's owner can change it."
+      />
       <app-server-validation-form
+        v-bind="canEdit ? {} : {readonly: true}"
         :endpoint="endpoint"
         :method="method"
         :data="form"
@@ -79,13 +89,16 @@
                   v-model="form.due_date"
                   label="Due date"
                   :error-messages="getErrors('due_date')"
-                  clearable
+                  :clearable="canEdit"
                 />
               </v-col>
               <v-col
                 cols="12"
                 md="6"
               >
+                <!-- Clearable only on a new item. On edit, an empty Owner keeps the
+                     current owner (the server ignores it), so a clear button
+                     that looked like "remove the owner" did nothing. -->
                 <app-auto-complete
                   v-model="form.owner_id"
                   endpoint="users"
@@ -93,9 +106,9 @@
                   :item-title="(u: any) => u.full_name"
                   :item-value="(u: any) => u.id"
                   :error-messages="getErrors('owner_id')"
-                  :hint="isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
-                  persistent-hint
-                  clearable
+                  :hint="!canEdit ? '' : isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
+                  :persistent-hint="canEdit"
+                  :clearable="canEdit && !isEdit"
                 />
               </v-col>
             </v-row>
@@ -107,9 +120,10 @@
               :disabled="submitting"
               @click="goBack"
             >
-              Cancel
+              {{ canEdit ? 'Cancel' : 'Back' }}
             </v-btn>
             <v-btn
+              v-if="canEdit"
               color="primary"
               :loading="submitting"
               @click="submit"
@@ -181,6 +195,8 @@ export default defineComponent({
     return {
       form:    blankForm(),
       loading: false,
+      // From the item's `can.update`. A new item is always editable.
+      canEdit: true,
       // markRaw: a component object in data() is made reactive, which Vue warns
       // about and which deep-proxies a definition that never changes.
       checklistPanel: checklistGlob[checklistPath]
@@ -222,6 +238,8 @@ export default defineComponent({
       // for editing silently showed a blank form and saving it wiped the record.
       const item = data?.data ?? data
       if (!item) return
+
+      this.canEdit = item.can?.update ?? true
 
       this.form = {
         name:        item.name        ?? "",

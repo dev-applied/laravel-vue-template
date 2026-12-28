@@ -7,8 +7,9 @@ import {flushPromises, mount} from "@vue/test-utils"
 // vi.hoisted, because vi.mock runs before any other line of this file.
 const http = vi.hoisted(() => ({post: async (): Promise<unknown> => ({status: 200, data: {}})}))
 vi.mock("@/composables/useHttp", () => ({default: () => ({$http: http})}))
+const messages = vi.hoisted(() => ({addError: vi.fn(), addSuccess: vi.fn()}))
 vi.mock("@/stores/message.ts", () => ({
-  useMessageStore: () => ({addError: vi.fn(), addSuccess: vi.fn()}),
+  useMessageStore: () => messages,
 }))
 
 import AppServerValidationForm from "@/components/AppServerValidationForm.vue"
@@ -142,3 +143,45 @@ describe("AppServerValidationForm server errors", () => {
     expect(wrapper.find("#link-error").text()).toBe("Link required")
   })
 })
+
+/**
+ * A 422 whose errors show under fields on the form needs no toast: the field
+ * says it and gets focus. The toast repeated it and covered the dialog title.
+ */
+describe("AppServerValidationForm failure toast", () => {
+  const submitWith = async (status: number, errors: Record<string, string[]> | undefined, rendersField: boolean) => {
+    messages.addError.mockClear()
+    Element.prototype.scrollIntoView = vi.fn()
+    http.post = async () => ({status, data: {message: "Server says no", errors}})
+    const wrapper = mount(AppServerValidationForm, {
+      props: {endpoint: "/x", data: {name: ""}},
+      slots: {
+        default: ({getErrors}: {getErrors: (f: string) => string[]}) =>
+          rendersField && getErrors("name").length
+            ? h("div", {class: "v-input v-input--error"}, [h("input", {id: "name"})])
+            : h("span"),
+      },
+      global: {stubs: {"v-form": ValidFormStub, VForm: ValidFormStub}},
+      attachTo: document.body,
+    })
+    await (wrapper.vm as unknown as {submit: () => Promise<void>}).submit()
+    await flushPromises()
+    wrapper.unmount()
+  }
+
+  it("shows no toast when the error is shown on a field", async () => {
+    await submitWith(422, {name: ["Name is taken"]}, true)
+    expect(messages.addError).not.toHaveBeenCalled()
+  })
+
+  it("still toasts a 422 for a field this form does not show", async () => {
+    await submitWith(422, {name: ["Name is taken"]}, false)
+    expect(messages.addError).toHaveBeenCalledWith("Server says no")
+  })
+
+  it("still toasts a failure with no field errors", async () => {
+    await submitWith(500, undefined, true)
+    expect(messages.addError).toHaveBeenCalledWith("Server says no")
+  })
+})
+

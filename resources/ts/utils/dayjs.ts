@@ -37,12 +37,14 @@ function formatTime(value: TimeValue, format: string, local: boolean = true): st
   return date.format(format)
 }
 
+// YYYY, never Y: dayjs has no "Y" token, so these printed a literal Y for the
+// year in every date tooltip ("Thursday, January 14, Y 6:00 pm").
 function full_human_date(time: TimeValue, local: boolean = true): string {
-  return formatTime(time, "dddd, MMMM D, Y", local)
+  return formatTime(time, "dddd, MMMM D, YYYY", local)
 }
 
 function short_human_date(time: TimeValue, local: boolean = true): string {
-  return formatTime(time, "MMM D, Y", local)
+  return formatTime(time, "MMM D, YYYY", local)
 }
 
 function day(time: TimeValue, local: boolean = true): string {
@@ -50,11 +52,11 @@ function day(time: TimeValue, local: boolean = true): string {
 }
 
 function full_date_time(time: TimeValue, local: boolean = true): string {
-  return formatTime(time, "dddd, MMMM D, Y h:mm a", local)
+  return formatTime(time, "dddd, MMMM D, YYYY h:mm a", local)
 }
 
 function short_date_time(time: TimeValue, local: boolean = true): string {
-  return formatTime(time, "MMM D, Y h:mm a", local)
+  return formatTime(time, "MMM D, YYYY h:mm a", local)
 }
 
 function time(time: TimeValue, local: boolean = true): string {

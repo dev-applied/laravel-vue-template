@@ -88,3 +88,23 @@ test('show wraps the item in a data envelope', function () {
         ->assertJsonPath('data.id', $item->id)
         ->assertJsonPath('data.name', 'Enveloped');
 });
+
+test('each item says what the signed-in user may do with it', function () {
+    // The list and edit page read this, so a non-owner is never offered an
+    // Edit, Delete or Save that ItemPolicy will refuse.
+    $mine   = Item::factory()->ownedBy($this->user->id)->create();
+    $theirs = Item::factory()->ownedBy(User::factory()->create()->id)->create();
+
+    $this->getJson("/api/v1/items/{$mine->id}", $this->auth)
+        ->assertOk()
+        ->assertJsonPath('data.can', ['update' => true, 'delete' => true]);
+
+    $this->getJson("/api/v1/items/{$theirs->id}", $this->auth)
+        ->assertOk()
+        ->assertJsonPath('data.can', ['update' => false, 'delete' => false]);
+
+    $rows = collect($this->getJson('/api/v1/items', $this->auth)->json('data'))->keyBy('id');
+
+    expect($rows[$mine->id]['can']['update'])->toBeTrue()
+        ->and($rows[$theirs->id]['can']['update'])->toBeFalse();
+});

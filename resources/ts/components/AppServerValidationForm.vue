@@ -90,18 +90,20 @@ watch(() => toValue(props.data), (newData) => {
  * would change where nobody can see it and the click would look like it did
  * nothing. Focus also makes a screen reader read the field and its error.
  */
-const focusFirstError = async () => {
+const focusFirstError = async (): Promise<boolean> => {
   await nextTick()
   const root = toValue(form)?.$el as HTMLElement | undefined
   const field = root?.querySelector<HTMLElement>(
     '.v-input--error input:not([type="hidden"]), .v-input--error textarea',
   )
   if (!field) {
-    return
+    return false
   }
   field.focus({preventScroll: true})
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   field.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'})
+
+  return true
 }
 
 const submit: () => Promise<void> = async () => {
@@ -135,11 +137,15 @@ const submit: () => Promise<void> = async () => {
   }
 
   if (status > 204) {
-    useMessageStore().addError(data?.message ?? 'Unknown Error')
     errorBag.value = data?.errors ?? {}
     emits('error', errorBag.value)
-    if (Object.keys(errorBag.value).length !== 0) {
-      await focusFirstError()
+    // A 422 whose errors show under fields on this form needs no toast: the
+    // field says it and gets focus. The toast repeated it and covered the
+    // dialog's title and close button. Any other failure, or errors for
+    // fields this form does not show, still raises one.
+    const shownOnField = Object.keys(errorBag.value).length !== 0 && await focusFirstError()
+    if (!shownOnField) {
+      useMessageStore().addError(data?.message ?? 'Unknown Error')
     }
 
     return

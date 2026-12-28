@@ -29,8 +29,11 @@ class StoreAnnouncementRequest extends FormRequest
             'dismissible'              => ['sometimes', 'boolean'],
             'requires_acknowledgement' => ['sometimes', 'boolean'],
             'action_label'             => ['nullable', 'string', 'max:64', 'required_with:action_url'],
-            'action_url'               => ['nullable', 'string', 'max:2048', 'required_with:action_label'],
-            'starts_at'                => ['nullable', 'date'],
+            // A web address or an in-app path: AppAnnouncementDialog opens an
+            // http(s) link in the browser and routes a /path inside the app.
+            // Anything else was saved and then went nowhere when clicked.
+            'action_url' => ['nullable', 'string', 'max:2048', 'required_with:action_label', 'regex:#^(https?://\S+|/\S*)$#i'],
+            'starts_at'  => ['nullable', 'date'],
             // An announcement whose window closes before it opens is never
             // shown to anyone, and nothing about the UI would tell you why.
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
@@ -50,6 +53,13 @@ class StoreAnnouncementRequest extends FormRequest
             'ends_at'      => 'end date',
             'action_label' => 'button label',
             'action_url'   => 'button link',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'action_url.regex' => 'Enter a web address starting with https:// or a page in this app starting with /.',
         ];
     }
 }

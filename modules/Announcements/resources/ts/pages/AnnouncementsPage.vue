@@ -70,6 +70,9 @@ export default defineComponent({
 
       await this.load()
     },
+    isFuture(date: string): boolean {
+      return new Date(date) > new Date()
+    },
     stateLabel(announcement: Announcement): {text: string, color: string} {
       if (!announcement.publishedAt) return {text: "Draft", color: "default"}
       if (announcement.isLive) return {text: "Live", color: "success"}
@@ -132,6 +135,12 @@ export default defineComponent({
             </div>
             <div class="text-body-small text-medium-emphasis">
               Created <AppTimeAgo :value="announcement.createdAt" />
+              <!-- The start date was never shown, so a scheduled announcement
+                   gave no hint of when it would go live. -->
+              <template v-if="announcement.startsAt">
+                · {{ isFuture(announcement.startsAt) ? 'starts' : 'started' }}
+                <AppTimeAgo :value="announcement.startsAt" />
+              </template>
               <template v-if="announcement.endsAt">
                 · ends <AppTimeAgo :value="announcement.endsAt" />
               </template>
