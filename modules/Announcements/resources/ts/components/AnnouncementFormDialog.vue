@@ -7,6 +7,7 @@ import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
 import AppTextarea from "@/components/fields/AppTextarea.vue"
 import validators from "@/mixins/validators"
+import {endOfLocalDay, startOfLocalDay, toLocalDate} from "@modules/Announcements/resources/ts/utils/announcementDates"
 import type {Announcement} from "@modules/Announcements/resources/ts/composables/useAnnouncements"
 
 export default defineComponent({
@@ -59,6 +60,10 @@ export default defineComponent({
         // required_with pair and reads as a validation bug to the author.
         action_label: this.form.action_label || null,
         action_url:   this.form.action_url || null,
+        // The author's calendar dates, as the instants those days start and
+        // end in their own time zone (see utils/announcementDates).
+        starts_at:    startOfLocalDay(this.form.starts_at),
+        ends_at:      endOfLocalDay(this.form.ends_at),
       }
     },
   },
@@ -85,7 +90,7 @@ export default defineComponent({
         level: a.level, placement: a.placement, audience: a.audience,
         dismissible: a.dismissible, requires_acknowledgement: a.requiresAcknowledgement,
         action_label: a.actionLabel ?? "", action_url: a.actionUrl ?? "",
-        starts_at: a.startsAt ?? null, ends_at: a.endsAt ?? null,
+        starts_at: toLocalDate(a.startsAt), ends_at: toLocalDate(a.endsAt),
       }
     },
   },

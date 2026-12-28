@@ -76,9 +76,11 @@ export default {
       type: String,
       default: 'primary'
     },
+    // No color by default: the text button then uses the normal text color.
+    // 'grey' put Cancel at 2.7:1 on white, so it looked disabled.
     buttonFalseColor: {
       type: String,
-      default: 'grey'
+      default: undefined
     },
     buttonFalseFlat: {
       type: Boolean,

@@ -16,6 +16,7 @@ export default defineComponent({
     return {
       forms: [] as FormRow[],
       loading: false,
+      forbidden: false,
     }
   },
   async created() {
@@ -26,6 +27,10 @@ export default defineComponent({
       this.loading = true
       const response = await this.$http.get("/forms").catch(e => e)
       this.loading = false
+      // A 403 means this user may not see the page. Say so instead of
+      // showing "nothing here yet" under an "unauthorized" toast.
+      this.forbidden = response.status === 403
+      if (this.forbidden) return
       if (this.$error(response.status, response.data?.message)) return
 
       this.forms = response.data.data
@@ -122,6 +127,12 @@ export default defineComponent({
         </v-list-item>
       </v-list>
 
+      <AppEmptyState
+        v-else-if="!loading && forbidden"
+        icon="lock"
+        title="You cannot manage forms"
+        description="Ask an administrator for access."
+      />
       <AppEmptyState
         v-else-if="!loading"
         icon="dynamic_form"

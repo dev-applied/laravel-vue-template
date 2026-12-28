@@ -19,6 +19,9 @@ export default defineComponent({
   computed: {
     layout(): string | null{
       if (!this.$route) return null
+      // A signed-in user on an unknown URL keeps the top bar and side menu,
+      // so the 404 page is not a dead end. Signed out, it stays bare.
+      if (this.$route.name === "not-found" && this.$auth?.user) return "DefaultLayout"
       return this.$route.meta?.layout ? this.$route.meta.layout + "Layout" : "EmptyLayout"
     }
   },

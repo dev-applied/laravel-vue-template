@@ -174,6 +174,11 @@ interface ItemForm {
   owner_id:    number | null
 }
 
+// For the unsaved-changes check. Empty string and null are the same "empty":
+// the date field turns null into "" on blur without the user changing it.
+const snapshot = (form: ItemForm): string =>
+  JSON.stringify(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === "" ? null : v])))
+
 const blankForm = (): ItemForm => ({
   name:        "",
   description: "",
@@ -191,12 +196,25 @@ const checklistPath = "/modules/Checklists/resources/ts/components/AppChecklistP
 export default defineComponent({
   components: { AppServerValidationForm, AppDateInput, AppAutoComplete },
   mixins: [validators],
+  async beforeRouteLeave() {
+    if (!this.isDirty) return true
+
+    return await this.$confirm(
+      "Discard changes?",
+      "Your changes to this item have not been saved.",
+      "warning",
+      { buttonTrueText: "Discard", buttonFalseText: "Keep editing", buttonTrueColor: "error" },
+    )
+  },
   data() {
     return {
       form:    blankForm(),
       loading: false,
       // From the item's `can.update`. A new item is always editable.
       canEdit: true,
+      // The form as loaded or last saved. Leaving with anything different asks
+      // first: Cancel, the side menu and Back used to discard edits silently.
+      savedSnapshot: snapshot(blankForm()),
       // markRaw: a component object in data() is made reactive, which Vue warns
       // about and which deep-proxies a definition that never changes.
       checklistPanel: checklistGlob[checklistPath]
@@ -210,6 +228,9 @@ export default defineComponent({
     }
   },
   computed: {
+    isDirty(): boolean {
+      return this.canEdit && snapshot(this.form) !== this.savedSnapshot
+    },
     isEdit(): boolean {
       return !!this.$route.params.id
     },
@@ -221,9 +242,13 @@ export default defineComponent({
     },
   },
   async mounted() {
+    window.addEventListener("beforeunload", this.warnBeforeUnload)
     if (this.isEdit) {
       await this.loadItem()
     }
+  },
+  beforeUnmount() {
+    window.removeEventListener("beforeunload", this.warnBeforeUnload)
   },
   methods: {
     async loadItem() {
@@ -249,8 +274,16 @@ export default defineComponent({
         due_date:    item.due_date    ?? null,
         owner_id:    item.owner_id    ?? null,
       }
+      this.savedSnapshot = snapshot(this.form)
+    },
+    // Closing or reloading the tab with unsaved changes gets the browser's own
+    // "Leave site?" prompt.
+    warnBeforeUnload(event: BeforeUnloadEvent) {
+      if (this.isDirty) event.preventDefault()
     },
     onSuccess() {
+      // Saved, so leaving is not losing anything.
+      this.savedSnapshot = snapshot(this.form)
       this.$router.push(this.$routeTo(this.ROUTES.ITEMS_LIST))
     },
     goBack() {

@@ -87,11 +87,13 @@ export default defineComponent({
         description="Ask an administrator to grant you access."
       />
 
+      <!-- For developers: register settings from a service provider with
+           SettingRegistry::add(). -->
       <AppEmptyState
         v-else-if="!loading && !groups.length"
         icon="tune"
-        title="No settings registered yet"
-        description="Register them from a service provider with SettingRegistry::add()."
+        title="No settings yet"
+        description="There is nothing to configure here yet."
       />
 
       <v-tabs

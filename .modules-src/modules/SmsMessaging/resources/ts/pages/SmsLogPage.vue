@@ -71,34 +71,37 @@ export default defineComponent({
         SMS log
       </h1>
       <v-spacer />
-      <v-text-field
-        v-model="search"
-        density="compact"
-        hide-details
-        placeholder="Phone number"
-        prepend-inner-icon="search"
-        style="max-width: 220px"
-        aria-label="Filter by phone number"
-        @keyup.enter="load"
-      />
-      <v-select
-        v-model="status"
-        :items="statuses"
-        clearable
-        density="compact"
-        hide-details
-        placeholder="Any status"
-        style="max-width: 220px"
-        aria-label="Filter by status"
-        @update:model-value="load"
-      />
-      <v-btn
-        variant="text"
-        prepend-icon="refresh"
-        @click="load"
-      >
-        Refresh
-      </v-btn>
+      <!-- Filters and Refresh only for someone who may read the log. -->
+      <template v-if="!forbidden">
+        <v-text-field
+          v-model="search"
+          density="compact"
+          hide-details
+          placeholder="Phone number"
+          prepend-inner-icon="search"
+          style="max-width: 220px"
+          aria-label="Filter by phone number"
+          @keyup.enter="load"
+        />
+        <v-select
+          v-model="status"
+          :items="statuses"
+          clearable
+          density="compact"
+          hide-details
+          placeholder="Any status"
+          style="max-width: 220px"
+          aria-label="Filter by status"
+          @update:model-value="load"
+        />
+        <v-btn
+          variant="text"
+          prepend-icon="refresh"
+          @click="load"
+        >
+          Refresh
+        </v-btn>
+      </template>
     </div>
 
     <v-card :loading="loading">
@@ -148,7 +151,7 @@ export default defineComponent({
         v-else-if="!loading && forbidden"
         icon="lock"
         title="You cannot read the SMS log"
-        description="It holds phone numbers and message bodies, so access is off by default. Ask an administrator to grant the view-sms-log permission."
+        description="It holds phone numbers and message bodies, so access is off by default. Ask an administrator for access."
       />
 
       <AppEmptyState

@@ -17,6 +17,7 @@ export default defineComponent({
     return {
       invitations: [] as Invitation[],
       loading: false,
+      forbidden: false,
       sending: false,
       form: {email: "", role: ""},
       errors: {} as Record<string, string[]>,
@@ -30,6 +31,10 @@ export default defineComponent({
       this.loading = true
       const response = await this.$http.get("/invitations").catch(e => e)
       this.loading = false
+      // A 403 means this user may not see the page. Say so instead of
+      // showing "nothing here yet" under an "unauthorized" toast.
+      this.forbidden = response.status === 403
+      if (this.forbidden) return
       if (this.$error(response.status, response.data?.message)) return
 
       this.invitations = response.data.data
@@ -81,7 +86,12 @@ export default defineComponent({
       Invitations
     </h1>
 
-    <v-card class="mb-4">
+    <!-- No invite form for someone who may not invite: it looked usable and
+         every send failed. -->
+    <v-card
+      v-if="!forbidden"
+      class="mb-4"
+    >
       <v-card-text>
         <div class="d-flex ga-2 align-start flex-wrap">
           <AppTextField
@@ -161,6 +171,12 @@ export default defineComponent({
         </tbody>
       </v-table>
 
+      <AppEmptyState
+        v-else-if="!loading && forbidden"
+        icon="lock"
+        title="You cannot manage invitations"
+        description="Ask an administrator for access."
+      />
       <AppEmptyState
         v-else-if="!loading"
         icon="mail"

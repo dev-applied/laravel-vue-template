@@ -232,7 +232,7 @@ export default defineComponent({
       <AppEmptyState
         v-else-if="loaded"
         icon="check_circle_outline"
-        description="Add one above, or attach tasks to a record with the HasTasks trait."
+        description="Add one above."
         title="No tasks"
       />
     </v-card>

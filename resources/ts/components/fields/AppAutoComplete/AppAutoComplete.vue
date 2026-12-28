@@ -36,6 +36,7 @@
          accessible names ("Clear Owner" instead of "Clear "). -->
     <VAutocomplete
       v-else
+      ref="autocompleteRef"
       v-bind="mergedProps"
       v-model="modelValue"
       :label="labelPosition === 'inside' ? label : undefined"
@@ -53,6 +54,7 @@
       :error-messages="errorMessages"
       @update:search="handleSearchUpdate"
       @update:menu="handleMenuChange"
+      @update:focused="handleFocus"
     >
       <template
         v-if="labelPosition === 'inside'"
@@ -430,6 +432,17 @@ watch(
     }
   }
 )
+
+// Single choice: focusing selects the shown name, so typing replaces it.
+// Typing used to add to it ("Demo AdminQui") and search for that.
+const autocompleteRef = ref<{$el?: HTMLElement} | null>(null)
+function handleFocus(focused: boolean) {
+  if (!focused || props.multiple) return
+  nextTick(() => {
+    const input = autocompleteRef.value?.$el?.querySelector("input")
+    if (input && !input.readOnly && input.value) input.select()
+  })
+}
 
 // Needed to reset intersection when menu closes
 function handleMenuChange(menu: boolean) {
