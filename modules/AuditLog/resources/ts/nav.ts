@@ -5,7 +5,7 @@ import type {NavEntry} from "@/navigation"
 // from inside the layout import, ahead of the router. An older kernel does not
 // read this file, so it is safe to ship before the kernel change.
 const nav: NavEntry[] = [
-  {title: "Audit log", icon: "history", route: "audit-log.index", order: 90},
+  {title: "Audit log", icon: "history", route: "audit-log.index", order: 90, ability: "viewAuditLog"},
 ]
 
 export default nav

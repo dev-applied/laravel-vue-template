@@ -43,4 +43,14 @@ describe("side menu", () => {
   it("links each entry by route name", () => {
     expect(visibleNavItems(routerWith({"items.list": {}}), authWith())[0].to).toEqual({name: "items.list"})
   })
+
+  it("shows a gated module entry only when the user passes its gate", async () => {
+    // Users' nav.ts names the manage-users gate. Its route is registered here,
+    // so only the gate decides.
+    const router = routerWith({"users.index": {}})
+
+    expect(titles(router)).toEqual([])
+    expect(visibleNavItems(router, authWith(), {"manage-users": false}).map(i => i.title)).toEqual([])
+    expect(visibleNavItems(router, authWith(), {"manage-users": true}).map(i => i.title)).toEqual(["Users"])
+  })
 })

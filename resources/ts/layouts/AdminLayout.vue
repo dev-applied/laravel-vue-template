@@ -12,23 +12,34 @@
     >
       <v-app-bar-nav-icon
         v-if="mdAndDown"
+        :aria-label="drawer ? 'Close menu' : 'Open menu'"
         @click="drawer = !drawer"
       />
 
+      <!-- No v-spacer after the title: it took half the free room, so on a
+           phone the name was cut to "Laravel …" beside empty space. The title
+           grows instead. A custom #brand should grow too (flex-grow-1). -->
       <slot name="brand">
         <v-app-bar-title class="font-weight-bold">
           {{ brand }}
         </v-app-bar-title>
       </slot>
 
-      <v-spacer />
-
       <slot name="app-bar-actions" />
 
       <slot name="user-menu">
         <v-menu>
           <template #activator="{ props: act }">
+            <!-- An icon on narrow screens, where the name crowded out the
+                 app name. The label still names the user. -->
             <v-btn
+              v-if="smAndDown"
+              v-bind="act"
+              icon="account_circle"
+              :aria-label="`Account menu for ${userName}`"
+            />
+            <v-btn
+              v-else
               v-bind="act"
               variant="text"
               append-icon="expand_more"
@@ -63,6 +74,7 @@
       :permanent="!mdAndDown"
       :temporary="mdAndDown"
       @click.self="rail = false"
+      @keydown.esc="mdAndDown && (drawer = false)"
     >
       <slot name="nav">
         <v-list
@@ -104,6 +116,7 @@
           <v-list-item
             :prepend-icon="rail ? 'chevron_right' : 'chevron_left'"
             :title="rail ? '' : 'Collapse'"
+            :aria-label="rail ? 'Expand menu' : 'Collapse menu'"
             @click.stop="rail = !rail"
           />
         </v-list>
@@ -163,8 +176,8 @@ export default defineComponent({
   },
   emits: ["logout"],
   setup() {
-    const { mdAndDown } = useDisplay()
-    return { mdAndDown }
+    const { mdAndDown, smAndDown } = useDisplay()
+    return { mdAndDown, smAndDown }
   },
   data() {
     return {

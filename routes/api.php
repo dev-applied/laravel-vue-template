@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AbilityController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\UserLookupController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('items', ItemController::class);
         Route::get('users', [UserLookupController::class, 'index'])->name('users.lookup');
+        // Which gates the signed-in user passes. Read by the side menu.
+        Route::get('abilities', AbilityController::class)->name('abilities');
     });
 
     Route::fallback(fn () => response()->json(['message' => 'Not Found'], 404));

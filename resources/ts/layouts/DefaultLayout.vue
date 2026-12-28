@@ -63,6 +63,8 @@ export default defineComponent({
       // Vue warns about at runtime — it deep-proxies the whole component
       // definition for no benefit, since it never changes after load.
       globalSearch: searchGlob[searchPath] ? markRaw(defineAsyncComponent(searchGlob[searchPath] as never)) : null,
+      // GET /abilities: which server gates this user passes. Null until loaded.
+      abilities: null as Record<string, boolean> | null,
     }
   },
   computed: {
@@ -76,10 +78,26 @@ export default defineComponent({
       return displayName(this.$auth.user) ?? "Account"
     },
     navItems() {
-      return visibleNavItems(this.$router, this.$auth)
+      return visibleNavItems(this.$router, this.$auth, this.abilities)
     },
   },
+  created() {
+    // A different user (sign in, impersonation) passes different gates. A
+    // function, not the "$auth.user.id" path: that path throws while signed out.
+    this.$watch(() => this.$auth.user?.id, (id: number | undefined) => {
+      this.abilities = null
+      if (id) this.loadAbilities()
+    }, {immediate: true})
+  },
   methods: {
+    async loadAbilities() {
+      const {status, data} = await this.$http.get("/abilities").catch((e: any) => e)
+      // On failure gated entries stay hidden. The screens themselves still
+      // enforce access, so a missing entry is the safe way to be wrong.
+      if (status === 200) {
+        this.abilities = data?.abilities ?? {}
+      }
+    },
     async logout() {
       await this.$auth.logout()
       // modules/Auth registers the login route. A project without it goes to

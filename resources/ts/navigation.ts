@@ -17,6 +17,12 @@ export interface NavEntry {
   route: string
   /** Lower sorts first. Kernel entries use 0 to 10; modules use 20 and up. */
   order?: number
+  /**
+   * The server gate the screen's endpoints check (`manage-invitations`). The
+   * entry shows only when GET /abilities says the user passes it. Without
+   * this the menu offered gated screens to everyone and they opened onto 403s.
+   */
+  ability?: string
 }
 
 const kernelEntries: NavEntry[] = [
@@ -46,10 +52,19 @@ interface PermissionChecker {
   hasAnyPermissions: (permissions: string[] | string[][]) => boolean
 }
 
-/** The entries this user can open, in the shape AdminLayout's nav-items takes. */
-export function visibleNavItems(router: Router, auth: PermissionChecker): NavItem[] {
+/**
+ * The entries this user can open, in the shape AdminLayout's nav-items takes.
+ * `abilities` is GET /abilities. Until it loads (null), gated entries stay
+ * hidden rather than flash in and out.
+ */
+export function visibleNavItems(
+  router: Router,
+  auth: PermissionChecker,
+  abilities: Record<string, boolean> | null = null,
+): NavItem[] {
   return navEntries()
     .filter(entry => router.hasRoute(entry.route))
+    .filter(entry => !entry.ability || abilities?.[entry.ability] === true)
     .filter((entry) => {
       // Same three checks as middleware/Authorization.ts.
       const meta = router.resolve({name: entry.route}).meta
