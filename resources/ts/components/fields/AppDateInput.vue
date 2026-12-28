@@ -299,6 +299,11 @@ export default {
         this.isUpdatingFromMask = true
         this.maskedDate = this.mask.value
         this.isUpdatingFromMask = false
+        // Erased back to __/__/____: drop an "Invalid date" from the last blur
+        // now, not when the field next loses focus.
+        if (!/\d/.test(this.mask.value)) {
+          this.dateError = ''
+        }
       })
 
       this.mask.on('complete', () => {
