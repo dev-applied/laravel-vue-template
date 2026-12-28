@@ -8,10 +8,14 @@
     <template #body>
       <!-- invalid-input matches the kernel default from 2026-12. It is set here
            too because a project can update this module before its kernel, and
-           an older kernel defaults to eager, which opens the dialog red. -->
+           an older kernel defaults to eager, which opens the dialog red.
+           error-groups: Laravel's `confirmed` rule puts a mismatch on Password,
+           but the user fixes it in Confirm password, so editing either clears
+           it. An older kernel ignores the prop. -->
       <app-server-validation-form
         :data="form"
         :endpoint="endpoint"
+        :error-groups="[['password', 'password_confirmation']]"
         :method="user ? 'put' : 'post'"
         :success-message="user ? 'User updated' : 'User created'"
         validate-on="invalid-input"
