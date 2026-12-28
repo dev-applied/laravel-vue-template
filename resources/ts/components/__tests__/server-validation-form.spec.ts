@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file */
 import {describe, expect, it, vi} from "vitest"
-import {defineComponent, h} from "vue"
-import {mount} from "@vue/test-utils"
+import {defineComponent, h, nextTick, reactive} from "vue"
+import {flushPromises, mount} from "@vue/test-utils"
 
-vi.mock("@/composables/useHttp", () => ({default: () => ({$http: {}})}))
+// vi.hoisted, because vi.mock runs before any other line of this file.
+const http = vi.hoisted(() => ({post: async (): Promise<unknown> => ({status: 200, data: {}})}))
+vi.mock("@/composables/useHttp", () => ({default: () => ({$http: http})}))
 vi.mock("@/stores/message.ts", () => ({
   useMessageStore: () => ({addError: vi.fn(), addSuccess: vi.fn()}),
 }))
@@ -82,9 +84,61 @@ describe("AppServerValidationForm failed submit", () => {
     // Its own class, so AppErrorBoundary lets it pass instead of swapping the page.
     await expect(failed).rejects.toBeInstanceOf(FormInvalidError)
     expect(document.activeElement?.id).toBe("first-error")
-    // Vuetify sets no aria-invalid. The form adds it to every field showing an error.
-    expect(document.getElementById("first-error")?.getAttribute("aria-invalid")).toBe("true")
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({block: "center"}))
     wrapper.unmount()
+  })
+})
+
+/** A v-form whose rules pass, so submit() goes on to the request. */
+const ValidFormStub = defineComponent({
+  name: "ValidFormStub",
+  setup(_, {slots, expose}) {
+    expose({validate: async () => ({valid: true, errors: []})})
+    return () => h("form", slots.default?.())
+  },
+})
+
+/**
+ * Laravel puts a cross-field error on one field: required_with lands on the
+ * link even when the user fixes it by clearing the label. Errors used to clear
+ * only when their own field changed, so the link stayed red after the fix.
+ */
+describe("AppServerValidationForm server errors", () => {
+  const submitWith422 = async (errorGroups?: string[][]) => {
+    http.post = async () => ({status: 422, data: {message: "Invalid", errors: {action_url: ["Link required"]}}})
+    const data = reactive({action_label: "Read more", action_url: ""})
+    const wrapper = mount(AppServerValidationForm, {
+      props: {endpoint: "/announcements", data, ...(errorGroups ? {errorGroups} : {})},
+      slots: {default: ({getErrors}: {getErrors: (f: string) => string[]}) => h("span", {id: "link-error"}, getErrors("action_url").join())},
+      global: {stubs: {"v-form": ValidFormStub, VForm: ValidFormStub}},
+    })
+    await (wrapper.vm as unknown as {submit: () => Promise<void>}).submit()
+    await flushPromises()
+    return {wrapper, data}
+  }
+
+  it("clears an error when its own field changes", async () => {
+    const {wrapper, data} = await submitWith422()
+    expect(wrapper.find("#link-error").text()).toBe("Link required")
+
+    data.action_url = "h"
+    await nextTick()
+    expect(wrapper.find("#link-error").text()).toBe("")
+  })
+
+  it("clears an error when a field grouped with it changes", async () => {
+    const {wrapper, data} = await submitWith422([["action_label", "action_url"]])
+
+    data.action_label = ""
+    await nextTick()
+    expect(wrapper.find("#link-error").text()).toBe("")
+  })
+
+  it("keeps an error when an unrelated field changes", async () => {
+    const {wrapper, data} = await submitWith422()
+
+    data.action_label = ""
+    await nextTick()
+    expect(wrapper.find("#link-error").text()).toBe("Link required")
   })
 })

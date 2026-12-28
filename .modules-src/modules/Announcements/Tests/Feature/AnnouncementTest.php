@@ -187,7 +187,9 @@ test('a window that closes before it opens is rejected', function () {
             'ends_at'   => now()->toIso8601String(),
         ])
         ->assertStatus(422)
-        ->assertJsonValidationErrors('ends_at');
+        ->assertJsonValidationErrors('ends_at')
+        // The dialog shows this under the field, so it names what the user sees.
+        ->assertJsonPath('errors.ends_at.0', 'The end date field must be a date after start date.');
 });
 
 test('an action label without a url is rejected', function () {
@@ -198,7 +200,8 @@ test('an action label without a url is rejected', function () {
             'action_label' => 'Read more',
         ])
         ->assertStatus(422)
-        ->assertJsonValidationErrors('action_url');
+        ->assertJsonValidationErrors('action_url')
+        ->assertJsonPath('errors.action_url.0', 'The button link field is required when button label is present.');
 });
 
 test('the authoring endpoints are gated', function () {

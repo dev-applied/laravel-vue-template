@@ -6,6 +6,7 @@ import BreadCrumbs from "@/plugins/breadcrumbs/index"
 import axios from "@/plugins/axios"
 import auth from "@/plugins/auth"
 import Confirm from "@/plugins/confirm"
+import ariaInvalid from "@/plugins/ariaInvalid"
 import {ROUTES} from "@/router/paths"
 import {createHead, VueHeadMixin} from '@unhead/vue/client'
 
@@ -20,6 +21,8 @@ export function usePlugins(app: App) {
   app.use(BreadCrumbs)
   app.use(Confirm)
   app.use(createHead())
+  // aria-invalid on every Vuetify field that shows an error. Vuetify sets none.
+  app.use(ariaInvalid)
 
   app.config.globalProperties.$error = $error
   app.config.globalProperties.$routeTo = routeTo

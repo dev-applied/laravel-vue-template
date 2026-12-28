@@ -68,6 +68,7 @@ export default {
       menu: false,
       isFocused: false,
       isUpdatingFromMask: false,
+      keepTypedOnce: false,
     }
   },
   computed: {
@@ -115,6 +116,17 @@ export default {
         if (this.isUpdatingFromMask) {
           return
         }
+
+        // A rejected date empties the model but keeps what the user typed on
+        // screen beside the error, so they can correct it instead of retyping.
+        // One time only: a later reset from the parent still clears the field.
+        if (this.keepTypedOnce && !newVal) {
+          this.keepTypedOnce = false
+
+          return
+        }
+        this.keepTypedOnce = false
+        this.dateError = ''
 
         const formatted = this.isoToMasked(newVal)
         this.maskedDate = formatted
@@ -213,7 +225,10 @@ export default {
     validateDate() {
       this.dateError = ''
 
-      if (!this.maskedDate) {
+      // The mask is not lazy, so an erased field still holds __/__/____. No
+      // digit means empty, not invalid: an optional date erased with Backspace
+      // used to show "Invalid date" on a blank field.
+      if (!this.maskedDate || !/\d/.test(this.maskedDate)) {
         this.$emit('update:modelValue', '')
 
         return
@@ -223,7 +238,12 @@ export default {
 
       if (!iso) {
         this.dateError = 'Invalid date. Please enter a correct date (mm/dd/yyyy).'
+        this.keepTypedOnce = true
         this.$emit('update:modelValue', '')
+        // If the model was already empty, no watcher runs to use the flag.
+        this.$nextTick(() => {
+          this.keepTypedOnce = false
+        })
 
         return
       }

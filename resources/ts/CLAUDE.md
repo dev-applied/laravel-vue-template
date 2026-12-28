@@ -57,6 +57,9 @@ Use `AppServerValidationForm` to wrap any `<v-form>` that POSTs to Laravel. It:
 - Cleared by editing the field that errored.
 - Shows a field's error only after the user leaves it or presses Save (Vuetify `validate-on="invalid-input"`, the default). Never pass `eager`: it paints every required field red before anyone types.
 - After a failed Save (a rule in the browser or a 422), moves focus to the first field showing an error and scrolls it into view.
+- A failed rule makes `submit()` reject with `FormInvalidError`. `AppErrorBoundary` lets that one pass, so `@click="submit"` with no catch is fine. Catch it only when your code must stop after a failed Save.
+
+Every Vuetify field in the app gets `aria-invalid="true"` while it shows an error, from `plugins/ariaInvalid.ts` (Vuetify 4.0.7 sets none). It follows the `v-input--error` class, so it covers plain `v-form`s and dialogs too. Do not set `aria-invalid` by hand on a Vuetify field.
 
 Field components live in `components/fields/`. Use them by default over raw Vuetify:
 

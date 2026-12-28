@@ -27,6 +27,9 @@ export default defineComponent({
         {title: "Warning", value: "warning"},
         {title: "Error", value: "error"},
       ],
+      // The server puts each pair's error on one field, but the user may fix
+      // it by changing the other, so editing either clears both.
+      errorGroups: [["action_label", "action_url"], ["starts_at", "ends_at"]],
       placements: [
         {title: "Banner — sits above the page", value: "banner"},
         {title: "Modal — interrupts once", value: "modal"},
@@ -103,6 +106,7 @@ export default defineComponent({
         v-slot="{submit, loading, getErrors}"
         :data="payload"
         :endpoint="endpoint"
+        :error-groups="errorGroups"
         :method="method"
         success-message="Announcement saved"
         validate-on="invalid-input"
