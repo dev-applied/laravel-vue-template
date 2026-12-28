@@ -55,6 +55,8 @@ Use `AppServerValidationForm` to wrap any `<v-form>` that POSTs to Laravel. It:
 - Catches 422s and assigns errors to each field by name.
 - Manages a `submitting` state you can bind to `:loading` on the submit button.
 - Cleared by editing the field that errored.
+- Shows a field's error only after the user leaves it or presses Save (Vuetify `validate-on="invalid-input"`, the default). Never pass `eager`: it paints every required field red before anyone types.
+- After a failed Save (a rule in the browser or a 422), moves focus to the first field showing an error and scrolls it into view.
 
 Field components live in `components/fields/`. Use them by default over raw Vuetify:
 

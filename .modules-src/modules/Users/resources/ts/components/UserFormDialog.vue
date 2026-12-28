@@ -6,15 +6,15 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template #body>
-      <!-- validate-on="blur", not the kernel default of "eager": a dialog form
-           would otherwise open with every field already painted red, and do it
-           again on every reopen. -->
+      <!-- invalid-input matches the kernel default from 2026-12. It is set here
+           too because a project can update this module before its kernel, and
+           an older kernel defaults to eager, which opens the dialog red. -->
       <app-server-validation-form
         :data="form"
         :endpoint="endpoint"
         :method="user ? 'put' : 'post'"
         :success-message="user ? 'User updated' : 'User created'"
-        validate-on="blur"
+        validate-on="invalid-input"
         @success="$emit('saved', $event)"
       >
         <template #default="{ submit, loading, getErrors }">

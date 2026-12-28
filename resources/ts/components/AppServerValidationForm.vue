@@ -1,6 +1,5 @@
 <script generic="T" lang="ts" setup>
 import {type MaybeRef, nextTick, ref, toValue, watch} from "vue"
-import {useLayout} from "vuetify"
 import useHttp from "@/composables/useHttp"
 import get from "lodash.get"
 import cloneDeep from "lodash.clonedeep"
@@ -14,10 +13,16 @@ const props = withDefaults(defineProps<{
   hideValidationErrors?: boolean,
   successMessage?: MaybeRef<string>,
   /**
-   * Vuetify's validate-on. Defaults to `eager` (validate on mount), which is
-   * right for a full-page form the user navigated to deliberately. A form that
-   * opens in a dialog wants `blur` — `eager` paints every field red before the
-   * user has typed a character, and it does it again on every reopen.
+   * Vuetify's validate-on. Defaults to `invalid-input`: a field shows no error
+   * until the user leaves it or submits the form. Once a field shows an error,
+   * it re-checks on every keystroke, so the error clears as soon as the value
+   * is fixed. Rules still run silently on mount, so the form's valid state is
+   * known on a prefilled edit form.
+   *
+   * Avoid `eager`: it paints every required field red before the user has
+   * typed anything, and a dialog repaints them on every reopen. Avoid plain
+   * `blur`: a corrected field stays red until it loses focus. Shopr fixed a
+   * Save button that needed two clicks by moving from `blur` to `invalid-input`.
    */
   validateOn?: MaybeRef<string>,
 }>(), {
@@ -25,7 +30,7 @@ const props = withDefaults(defineProps<{
   hideSuccess: false,
   hideValidationErrors: false,
   successMessage: 'Success',
-  validateOn: 'eager',
+  validateOn: 'invalid-input',
 })
 
 
@@ -35,7 +40,6 @@ const form = ref()
 const errorBag = ref<{ [key: string]: string }>({})
 const loading = ref<boolean>(false)
 const {$http} = useHttp()
-const layout = useLayout()
 const previousData = ref<any>(null)
 
 const getErrors = (field: string) => {
@@ -68,8 +72,30 @@ watch(() => toValue(props.data), (newData) => {
   previousData.value = cloneDeep(newData)
 }, { deep: true })
 
+/**
+ * After a failed submit, move focus to the first field in this form that shows
+ * an error and scroll it to the middle of the screen. With `invalid-input`,
+ * submit is often the first moment a field turns red, so a field off screen
+ * would change where nobody can see it and the click would look like it did
+ * nothing. Focus also makes a screen reader read the field and its error.
+ */
+const focusFirstError = async () => {
+  await nextTick()
+  const root = toValue(form)?.$el as HTMLElement | undefined
+  const field = root?.querySelector<HTMLElement>(
+    '.v-input--error input:not([type="hidden"]), .v-input--error textarea',
+  )
+  if (!field) {
+    return
+  }
+  field.focus({preventScroll: true})
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  field.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'})
+}
+
 const submit: () => Promise<void> = async () => {
   if (!((await toValue(form).validate()).valid)) {
+    await focusFirstError()
     throw new Error('Form is invalid')
   }
 
@@ -99,12 +125,7 @@ const submit: () => Promise<void> = async () => {
     errorBag.value = data?.errors ?? {}
     emits('error', errorBag.value)
     if (Object.keys(errorBag.value).length !== 0) {
-      await nextTick(() => {
-        window.scrollTo({
-          top: document.getElementsByClassName('v-input--error')[0]?.getBoundingClientRect().top - layout.mainRect.value.top,
-          behavior: 'smooth',
-        })
-      })
+      await focusFirstError()
     }
 
     return

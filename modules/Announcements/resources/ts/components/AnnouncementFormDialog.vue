@@ -103,7 +103,7 @@ export default defineComponent({
         :endpoint="endpoint"
         :method="method"
         success-message="Announcement saved"
-        validate-on="blur"
+        validate-on="invalid-input"
         @success="$emit('saved')"
       >
         <v-row dense>
