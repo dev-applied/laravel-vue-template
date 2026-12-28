@@ -1,7 +1,7 @@
 <template>
   <v-container>
     <h1 class="text-headline-small mb-4">
-      My favourites
+      My favorites
     </h1>
 
     <v-skeleton-loader

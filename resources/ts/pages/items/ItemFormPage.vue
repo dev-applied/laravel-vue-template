@@ -103,8 +103,8 @@
                   :item-title="(u: any) => u.full_name"
                   :item-value="(u: any) => u.id"
                   :error-messages="getErrors('owner_id')"
-                  :hint="isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
-                  persistent-hint
+                  :hint="!canEdit ? '' : isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
+                  :persistent-hint="canEdit"
                   clearable
                 />
               </v-col>

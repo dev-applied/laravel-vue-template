@@ -65,7 +65,7 @@
           <v-btn
             v-if="item.can?.update"
             icon="edit"
-            aria-label="Edit item"
+            :aria-label="`Edit ${item.name}`"
             variant="text"
             size="small"
             @click.stop="goEdit(item.id)"
@@ -73,7 +73,7 @@
           <v-btn
             v-if="item.can?.delete"
             icon="delete"
-            aria-label="Delete item"
+            :aria-label="`Delete ${item.name}`"
             variant="text"
             size="small"
             color="error"
@@ -158,7 +158,9 @@ export default defineComponent({
     async confirmDelete(item: { id: number; name: string }) {
       const ok = await this.$confirm(
         "Delete item?",
-        `"${item.name}" will be archived. This can be undone.`,
+        // Not "This can be undone": no screen offers an undo, and "archived"
+        // read as the Archived status, which a deleted item never gets.
+        `"${item.name}" will be removed from the list.`,
         "error",
         { buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error" },
       )
