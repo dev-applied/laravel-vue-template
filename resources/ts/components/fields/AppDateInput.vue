@@ -1,12 +1,17 @@
 <template>
+  <!-- persistent-placeholder keeps the label floated above the field. The mask
+       below is not lazy, so the input always shows __/__/____ even while the
+       model is empty, and a label resting inside the field was drawn on top of
+       it. Vuetify floats the label the same way for its own type="date". -->
   <v-text-field
     ref="dateInput"
     :counter="false"
-    :error-messages="dateError"
+    :error-messages="allErrors"
     :focused="menu || isFocused"
     :model-value="maskedDate"
     :prepend-inner-icon="prependInnerIcon"
     label="Date"
+    persistent-placeholder
     placeholder="mm/dd/yyyy"
     @blur="handleBlur"
     @focus="isFocused = true"
@@ -46,6 +51,13 @@ export default {
       type: String,
       default: '$calendar',
     },
+    // A prop, not a fallthrough attribute: as an attribute it replaced this
+    // field's own "Invalid date" message, so a form passing getErrors() (an
+    // empty array until a 422) hid that message for good.
+    errorMessages: {
+      type: [String, Array] as PropType<string | string[]>,
+      default: () => [],
+    },
   },
   emits: ['update:modelValue'],
   data() {
@@ -59,6 +71,11 @@ export default {
     }
   },
   computed: {
+    allErrors(): string[] {
+      const passed = Array.isArray(this.errorMessages) ? this.errorMessages : [this.errorMessages]
+
+      return [this.dateError, ...passed].filter(Boolean) as string[]
+    },
     datePickerModel: {
       get() {
         const iso = this.toIsoString(this.maskedDate)

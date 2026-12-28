@@ -4,6 +4,8 @@ import useHttp from "@/composables/useHttp"
 import get from "lodash.get"
 import cloneDeep from "lodash.clonedeep"
 import {useMessageStore} from "@/stores/message.ts"
+import useAriaInvalid from "@/composables/useAriaInvalid"
+import FormInvalidError from "@/utils/FormInvalidError"
 
 const props = withDefaults(defineProps<{
   endpoint: MaybeRef<string>,
@@ -36,6 +38,10 @@ const props = withDefaults(defineProps<{
 
 const emits = defineEmits(['success', 'error'])
 const form = ref()
+
+// Vuetify sets no aria-invalid on an errored field, so a screen reader would
+// not announce it as invalid.
+useAriaInvalid(form)
 
 const errorBag = ref<{ [key: string]: string }>({})
 const loading = ref<boolean>(false)
@@ -96,7 +102,10 @@ const focusFirstError = async () => {
 const submit: () => Promise<void> = async () => {
   if (!((await toValue(form).validate()).valid)) {
     await focusFirstError()
-    throw new Error('Form is invalid')
+    // Still a rejection, so a caller awaiting submit() stops here. Its own
+    // class lets AppErrorBoundary ignore it when a Save is wired as
+    // @click="submit" with nothing catching it.
+    throw new FormInvalidError()
   }
 
   const endpoint = toValue(props.endpoint)

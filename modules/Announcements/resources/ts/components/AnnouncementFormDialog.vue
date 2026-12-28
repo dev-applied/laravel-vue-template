@@ -6,11 +6,13 @@ import AppDateInput from "@/components/fields/AppDateInput.vue"
 import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
 import AppTextarea from "@/components/fields/AppTextarea.vue"
+import validators from "@/mixins/validators"
 import type {Announcement} from "@modules/Announcements/resources/ts/composables/useAnnouncements"
 
 export default defineComponent({
   name: "AnnouncementFormDialog",
   components: {AppDialog, AppServerValidationForm, AppDateInput, AppSelect, AppTextField, AppTextarea},
+  mixins: [validators],
   props: {
     modelValue:   {type: Boolean, default: false},
     announcement: {type: Object as PropType<Announcement | null>, default: null},
@@ -98,7 +100,7 @@ export default defineComponent({
     -->
     <template #body>
       <AppServerValidationForm
-        v-slot="{submit, loading}"
+        v-slot="{submit, loading, getErrors}"
         :data="payload"
         :endpoint="endpoint"
         :method="method"
@@ -106,126 +108,145 @@ export default defineComponent({
         validate-on="invalid-input"
         @success="$emit('saved')"
       >
-        <v-row dense>
-          <v-col cols="12">
-            <AppTextField
-              v-model="form.title"
-              label="Title"
-              name="title"
-              required
-            />
-          </v-col>
+        <!-- v-card-text and v-card-actions give the body its padding. AppDialog's
+             #body sits straight inside the v-card, and the dense row's negative
+             margins pushed the switches past the card's left edge. -->
+        <v-card-text>
+          <v-row dense>
+            <v-col cols="12">
+              <AppTextField
+                v-model="form.title"
+                label="Title"
+                :error-messages="getErrors('title')"
+                name="title"
+                :rules="[rules.required()]"
+                required
+              />
+            </v-col>
 
-          <v-col cols="12">
-            <AppTextarea
-              v-model="form.body"
-              label="Message"
-              name="body"
-              required
-              rows="4"
-            />
-          </v-col>
+            <v-col cols="12">
+              <AppTextarea
+                v-model="form.body"
+                label="Message"
+                :error-messages="getErrors('body')"
+                name="body"
+                :rules="[rules.required()]"
+                required
+                rows="4"
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppSelect
-              v-model="form.level"
-              :items="levels"
-              label="Level"
-              name="level"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppSelect
+                v-model="form.level"
+                :items="levels"
+                label="Level"
+                :error-messages="getErrors('level')"
+                name="level"
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppSelect
-              v-model="form.placement"
-              :items="placements"
-              label="Placement"
-              name="placement"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppSelect
+                v-model="form.placement"
+                :items="placements"
+                label="Placement"
+                :error-messages="getErrors('placement')"
+                name="placement"
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppDateInput
-              v-model="form.starts_at"
-              hint="Leave empty to start as soon as it is published"
-              label="Starts"
-              name="starts_at"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppDateInput
+                v-model="form.starts_at"
+                hint="Leave empty to start as soon as it is published"
+                label="Starts"
+                :error-messages="getErrors('starts_at')"
+                name="starts_at"
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppDateInput
-              v-model="form.ends_at"
-              hint="Leave empty to run until unpublished"
-              label="Ends"
-              name="ends_at"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppDateInput
+                v-model="form.ends_at"
+                hint="Leave empty to run until unpublished"
+                label="Ends"
+                :error-messages="getErrors('ends_at')"
+                name="ends_at"
+              />
+            </v-col>
 
-          <v-col cols="12">
-            <AppTextField
-              v-model="form.audience"
-              hint="Resolved by the project's AudienceResolver. `everyone` by default."
-              label="Audience"
-              name="audience"
-              persistent-hint
-            />
-          </v-col>
+            <v-col cols="12">
+              <AppTextField
+                v-model="form.audience"
+                hint="Resolved by the project's AudienceResolver. `everyone` by default."
+                label="Audience"
+                :error-messages="getErrors('audience')"
+                name="audience"
+                persistent-hint
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppTextField
-              v-model="form.action_label"
-              label="Button label"
-              name="action_label"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppTextField
+                v-model="form.action_label"
+                label="Button label"
+                :error-messages="getErrors('action_label')"
+                name="action_label"
+              />
+            </v-col>
 
-          <v-col
-            cols="12"
-            sm="6"
-          >
-            <AppTextField
-              v-model="form.action_url"
-              label="Button link"
-              name="action_url"
-            />
-          </v-col>
+            <v-col
+              cols="12"
+              sm="6"
+            >
+              <AppTextField
+                v-model="form.action_url"
+                label="Button link"
+                :error-messages="getErrors('action_url')"
+                name="action_url"
+              />
+            </v-col>
 
-          <v-col cols="12">
-            <v-switch
-              v-model="form.dismissible"
-              color="primary"
-              density="compact"
-              hide-details
-              label="People can dismiss it"
-            />
-            <v-switch
-              v-model="form.requires_acknowledgement"
-              color="primary"
-              density="compact"
-              hide-details
-              label="Require an explicit acknowledgement"
-              :messages="form.requires_acknowledgement ? 'Records who acknowledged and when.' : ''"
-            />
-          </v-col>
-        </v-row>
+            <v-col cols="12">
+              <v-switch
+                v-model="form.dismissible"
+                color="primary"
+                density="compact"
+                :error-messages="getErrors('dismissible')"
+                hide-details="auto"
+                label="People can dismiss it"
+              />
+              <v-switch
+                v-model="form.requires_acknowledgement"
+                color="primary"
+                density="compact"
+                :error-messages="getErrors('requires_acknowledgement')"
+                hide-details="auto"
+                label="Require an explicit acknowledgement"
+                :messages="form.requires_acknowledgement ? 'Records who acknowledged and when.' : ''"
+              />
+            </v-col>
+          </v-row>
+        </v-card-text>
 
-        <div class="d-flex justify-end ga-2 mt-4">
+        <v-card-actions>
+          <v-spacer />
           <v-btn
             variant="text"
             @click="$emit('update:modelValue', false)"
@@ -242,7 +263,7 @@ export default defineComponent({
           >
             Save
           </v-btn>
-        </div>
+        </v-card-actions>
       </AppServerValidationForm>
     </template>
   </AppDialog>

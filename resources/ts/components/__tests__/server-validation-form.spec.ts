@@ -10,6 +10,7 @@ vi.mock("@/stores/message.ts", () => ({
 }))
 
 import AppServerValidationForm from "@/components/AppServerValidationForm.vue"
+import {FormInvalidError} from "@/utils/FormInvalidError"
 
 /**
  * When a form's errors appear.
@@ -76,8 +77,13 @@ describe("AppServerValidationForm failed submit", () => {
       attachTo: document.body,
     })
 
-    await expect((wrapper.vm as unknown as {submit: () => Promise<void>}).submit()).rejects.toThrow("Form is invalid")
+    const failed = (wrapper.vm as unknown as {submit: () => Promise<void>}).submit()
+    await expect(failed).rejects.toThrow("Form is invalid")
+    // Its own class, so AppErrorBoundary lets it pass instead of swapping the page.
+    await expect(failed).rejects.toBeInstanceOf(FormInvalidError)
     expect(document.activeElement?.id).toBe("first-error")
+    // Vuetify sets no aria-invalid. The form adds it to every field showing an error.
+    expect(document.getElementById("first-error")?.getAttribute("aria-invalid")).toBe("true")
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({block: "center"}))
     wrapper.unmount()
   })

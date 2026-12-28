@@ -56,7 +56,13 @@ class ItemController extends Controller
 
     public function store(StoreItemRequest $request): ItemResource
     {
-        $item = Item::create($request->validated());
+        // ItemPolicy lets only the owner edit or delete, so an item saved with
+        // no owner could never be edited by anyone. An empty Owner means the
+        // person creating it.
+        $data = $request->validated();
+        $data['owner_id'] ??= $request->user()->id;
+
+        $item = Item::create($data);
         $item->load('owner');
 
         return new ItemResource($item);
@@ -64,7 +70,15 @@ class ItemController extends Controller
 
     public function update(UpdateItemRequest $request, Item $item): ItemResource
     {
-        $item->update($request->validated());
+        // Clearing Owner keeps the current owner. Saving it empty would lock
+        // everyone out of the item, including the person who just saved it.
+        $data = $request->validated();
+
+        if (array_key_exists('owner_id', $data) && $data['owner_id'] === null) {
+            unset($data['owner_id']);
+        }
+
+        $item->update($data);
         $item->load('owner');
 
         return new ItemResource($item);

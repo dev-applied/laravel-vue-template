@@ -1,11 +1,14 @@
 <template>
+  <!-- No validate-on here: the field follows its form (invalid-input in
+       AppServerValidationForm), so a corrected number clears while the user
+       types. A hardcoded blur kept it red until the field lost focus, and sat
+       after v-bind so no caller could override it. -->
   <v-text-field
     ref="inputRef"
     v-model="model"
     :class="$attrs.class"
     :maxlength="$attrs.maxlength || 16"
     v-bind="attrs"
-    validate-on="blur"
     @click:clear="clear"
   >
     <template #message="message">

@@ -33,6 +33,7 @@
 <script lang="ts">
 import { defineComponent } from "vue"
 import * as Sentry from "@sentry/vue"
+import { isFormInvalidError } from "@/utils/FormInvalidError"
 
 export default defineComponent({
   name: "AppErrorBoundary",
@@ -49,6 +50,12 @@ export default defineComponent({
     }
   },
   errorCaptured(err: unknown, _instance, info) {
+    // A Save wired as @click="submit" rejects with this when a rule fails. The
+    // form has already shown the errors, so keep the page and stop here.
+    if (isFormInvalidError(err)) {
+      return false
+    }
+
     const e = err instanceof Error ? err : new Error(String(err))
     this.error = e
     Sentry.captureException(e, {
