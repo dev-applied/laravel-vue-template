@@ -77,7 +77,6 @@
       :temporary="mdAndDown"
       @click.self="rail = false"
       @keydown.esc="mdAndDown && (drawer = false)"
-      @update:model-value="onDrawerChange"
     >
       <slot name="nav">
         <v-list
@@ -136,7 +135,9 @@
 
     <!-- No v-container here: every page wraps itself in one, and a second
          container doubled the page padding. -->
-    <v-main>
+    <!-- inert while the phone menu is open: the page behind the backdrop
+         cannot take focus, so Tab stays in the menu and the top bar. -->
+    <v-main :inert="mdAndDown && drawer">
       <v-slide-x-reverse-transition mode="out-in">
         <span class="transition-wrapper">
           <app-error-boundary name="AdminLayout">
@@ -198,10 +199,12 @@ export default defineComponent({
       rail:   false,
     }
   },
-  methods: {
-    // Closing the phone menu returns focus to the button that opened it,
-    // instead of dropping it on the page.
-    onDrawerChange(open: boolean) {
+  watch: {
+    // Closing the phone menu by any path (Escape, the backdrop, a menu choice)
+    // returns focus to the button that opened it, instead of dropping it on the
+    // page. A watcher, not the drawer's update event: Escape sets the value
+    // directly and never fired that event.
+    drawer(open: boolean) {
       if (!open && this.mdAndDown) {
         this.$nextTick(() => {
           ((this.$refs.menuButton as {$el?: HTMLElement} | undefined)?.$el)?.focus()
