@@ -88,7 +88,11 @@ Modules under `modules/<Name>/resources/ts/` plug into this app via globs in
   (`() => import("@modules/…/pages/X.vue")`) — string page names only resolve
   against `resources/ts/pages/`.
 - Module routes declare their **own** layout + middleware stack; they inherit
-  nothing from the core groups.
+  nothing from the core groups. Signed-in screens use `.layout("Default")`,
+  which renders `AdminLayout` (top bar, side menu, Log out). Keep that name:
+  a module route set to `"Admin"` would get an older kernel's bare AdminLayout.
+- A module's side menu entry lives in `resources/ts/nav.ts` (see
+  `resources/ts/navigation.ts`), with the route name as a string literal.
 - Module pages/components follow every rule in this file (Options API,
   App* kernel components, no hex colors). One root Vite build only — never a
   per-module build.

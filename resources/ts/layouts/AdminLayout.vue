@@ -2,6 +2,9 @@
   <v-app>
     <app-messages />
 
+    <!-- Banners that sit above the app bar (impersonation, offline). -->
+    <slot name="top" />
+
     <v-app-bar
       :elevation="1"
       color="surface"
@@ -34,12 +37,16 @@
             </v-btn>
           </template>
           <v-list density="compact">
-            <v-list-item
-              prepend-icon="account_circle"
-              title="Profile"
-              @click="$emit('profile')"
-            />
-            <v-divider />
+            <!-- Only when there is a profile page to open. It was always shown
+                 and emitted an event nothing listened to. -->
+            <template v-if="profileTo">
+              <v-list-item
+                prepend-icon="account_circle"
+                title="Profile"
+                :to="profileTo"
+              />
+              <v-divider />
+            </template>
             <v-list-item
               prepend-icon="logout"
               title="Log out"
@@ -103,16 +110,16 @@
       </template>
     </v-navigation-drawer>
 
+    <!-- No v-container here: every page wraps itself in one, and a second
+         container doubled the page padding. -->
     <v-main>
-      <v-container :fluid="fluid">
-        <v-slide-x-reverse-transition mode="out-in">
-          <span class="transition-wrapper">
-            <app-error-boundary name="AdminLayout">
-              <slot />
-            </app-error-boundary>
-          </span>
-        </v-slide-x-reverse-transition>
-      </v-container>
+      <v-slide-x-reverse-transition mode="out-in">
+        <span class="transition-wrapper">
+          <app-error-boundary name="AdminLayout">
+            <slot />
+          </app-error-boundary>
+        </span>
+      </v-slide-x-reverse-transition>
     </v-main>
 
     <update-detector />
@@ -148,19 +155,22 @@ export default defineComponent({
       type:    Array as PropType<NavItem[]>,
       default: () => [],
     },
-    fluid: {
-      type:    Boolean,
-      default: true,
+    /** Where Profile goes. Without it the user menu has no Profile item. */
+    profileTo: {
+      type:    [String, Object] as PropType<RouteLocationRaw | null>,
+      default: null,
     },
   },
-  emits: ["profile", "logout"],
+  emits: ["logout"],
   setup() {
     const { mdAndDown } = useDisplay()
     return { mdAndDown }
   },
   data() {
     return {
-      drawer: true,
+      // Closed on phones: a temporary drawer that starts open covers the page
+      // on every load.
+      drawer: !this.mdAndDown,
       rail:   false,
     }
   },

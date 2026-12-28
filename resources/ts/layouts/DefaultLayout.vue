@@ -1,39 +1,43 @@
 <template>
-  <v-app>
-    <app-impersonation-banner
-      ref="impersonationBanner"
-      :visible="$auth.impersonating"
-      :impersonating-as="impersonatedName"
-      :original-user="$auth.impersonator ?? ''"
-      @stop="stopImpersonating"
-    />
-    <app-messages />
-    <app-network-banner />
-    <component
-      :is="globalSearch"
-      v-if="globalSearch"
-    />
-    <v-main>
-      <v-slide-x-reverse-transition mode="out-in">
-        <span class="transition-wrapper">
-          <app-error-boundary name="DefaultLayout">
-            <slot />
-          </app-error-boundary>
-        </span>
-      </v-slide-x-reverse-transition>
-    </v-main>
-    <update-detector />
-  </v-app>
+  <!-- Every signed-in screen uses this layout, so it renders the Admin layout's
+       chrome: top bar, side menu, and Log out. Before, it had none of them, so
+       the only way between screens was typing a URL. Routes keep saying
+       "Default" on purpose: a module route switched to "Admin" would land on
+       an older kernel's bare AdminLayout (empty menu, dead Log out) in any
+       project that updates its modules before its kernel. -->
+  <admin-layout
+    :brand="brand"
+    :nav-items="navItems"
+    :user-name="userName"
+    @logout="logout"
+  >
+    <template #top>
+      <app-impersonation-banner
+        ref="impersonationBanner"
+        :visible="$auth.impersonating"
+        :impersonating-as="impersonatedName"
+        :original-user="$auth.impersonator ?? ''"
+        @stop="stopImpersonating"
+      />
+      <app-network-banner />
+      <component
+        :is="globalSearch"
+        v-if="globalSearch"
+      />
+    </template>
+
+    <slot />
+  </admin-layout>
 </template>
 
 <script lang="ts">
 import {defineAsyncComponent, defineComponent, markRaw} from "vue"
-import UpdateDetector from "@/components/UpdateDetector.vue"
-import AppErrorBoundary from "@/components/AppErrorBoundary.vue"
-import AppMessages from "@/components/AppMessages.vue"
+import AdminLayout from "@/layouts/AdminLayout.vue"
 import AppNetworkBanner from "@/components/AppNetworkBanner.vue"
 import AppImpersonationBanner from "@/components/AppImpersonationBanner.vue"
 import {displayName} from "@/stores/user"
+import {visibleNavItems} from "@/navigation"
+import {KERNEL_ROUTES} from "@/router/kernel-routes"
 
 // The palette is mounted HERE, once, rather than per page: its open state is
 // module-scoped so every button and the Cmd/Ctrl+K binding reach one instance,
@@ -48,9 +52,8 @@ const searchPath = "/modules/GlobalSearch/resources/ts/components/AppGlobalSearc
 
 
 export default defineComponent({
-  components: {AppErrorBoundary, 
-    UpdateDetector,
-    AppMessages,
+  components: {
+    AdminLayout,
     AppNetworkBanner,
     AppImpersonationBanner,
   },
@@ -66,8 +69,25 @@ export default defineComponent({
     impersonatedName(): string {
       return displayName(this.$auth.user) ?? ""
     },
+    brand(): string {
+      return import.meta.env.VITE_APP_NAME || "App"
+    },
+    userName(): string {
+      return displayName(this.$auth.user) ?? "Account"
+    },
+    navItems() {
+      return visibleNavItems(this.$router, this.$auth)
+    },
   },
   methods: {
+    async logout() {
+      await this.$auth.logout()
+      // modules/Auth registers the login route. A project without it goes to
+      // the root instead of throwing on an unknown route name.
+      await this.$router.push(
+        this.$router.hasRoute(KERNEL_ROUTES.LOGIN) ? {name: KERNEL_ROUTES.LOGIN} : "/",
+      )
+    },
     async stopImpersonating() {
       const response = await this.$auth.stopImpersonating()
 
