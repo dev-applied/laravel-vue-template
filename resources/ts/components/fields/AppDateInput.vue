@@ -1,12 +1,17 @@
 <template>
+  <!-- persistent-placeholder keeps the label floated above the field. The mask
+       below is not lazy, so the input always shows __/__/____ even while the
+       model is empty, and a label resting inside the field was drawn on top of
+       it. Vuetify floats the label the same way for its own type="date". -->
   <v-text-field
     ref="dateInput"
     :counter="false"
-    :error-messages="dateError"
+    :error-messages="allErrors"
     :focused="menu || isFocused"
     :model-value="maskedDate"
     :prepend-inner-icon="prependInnerIcon"
     label="Date"
+    persistent-placeholder
     placeholder="mm/dd/yyyy"
     @blur="handleBlur"
     @focus="isFocused = true"
@@ -46,6 +51,13 @@ export default {
       type: String,
       default: '$calendar',
     },
+    // A prop, not a fallthrough attribute: as an attribute it replaced this
+    // field's own "Invalid date" message, so a form passing getErrors() (an
+    // empty array until a 422) hid that message for good.
+    errorMessages: {
+      type: [String, Array] as PropType<string | string[]>,
+      default: () => [],
+    },
   },
   emits: ['update:modelValue'],
   data() {
@@ -56,9 +68,15 @@ export default {
       menu: false,
       isFocused: false,
       isUpdatingFromMask: false,
+      keepTypedOnce: false,
     }
   },
   computed: {
+    allErrors(): string[] {
+      const passed = Array.isArray(this.errorMessages) ? this.errorMessages : [this.errorMessages]
+
+      return [this.dateError, ...passed].filter(Boolean) as string[]
+    },
     datePickerModel: {
       get() {
         const iso = this.toIsoString(this.maskedDate)
@@ -98,6 +116,17 @@ export default {
         if (this.isUpdatingFromMask) {
           return
         }
+
+        // A rejected date empties the model but keeps what the user typed on
+        // screen beside the error, so they can correct it instead of retyping.
+        // One time only: a later reset from the parent still clears the field.
+        if (this.keepTypedOnce && !newVal) {
+          this.keepTypedOnce = false
+
+          return
+        }
+        this.keepTypedOnce = false
+        this.dateError = ''
 
         const formatted = this.isoToMasked(newVal)
         this.maskedDate = formatted
@@ -196,7 +225,10 @@ export default {
     validateDate() {
       this.dateError = ''
 
-      if (!this.maskedDate) {
+      // The mask is not lazy, so an erased field still holds __/__/____. No
+      // digit means empty, not invalid: an optional date erased with Backspace
+      // used to show "Invalid date" on a blank field.
+      if (!this.maskedDate || !/\d/.test(this.maskedDate)) {
         this.$emit('update:modelValue', '')
 
         return
@@ -206,7 +238,12 @@ export default {
 
       if (!iso) {
         this.dateError = 'Invalid date. Please enter a correct date (mm/dd/yyyy).'
+        this.keepTypedOnce = true
         this.$emit('update:modelValue', '')
+        // If the model was already empty, no watcher runs to use the flag.
+        this.$nextTick(() => {
+          this.keepTypedOnce = false
+        })
 
         return
       }
@@ -262,6 +299,11 @@ export default {
         this.isUpdatingFromMask = true
         this.maskedDate = this.mask.value
         this.isUpdatingFromMask = false
+        // Erased back to __/__/____: drop an "Invalid date" from the last blur
+        // now, not when the field next loses focus.
+        if (!/\d/.test(this.mask.value)) {
+          this.dateError = ''
+        }
       })
 
       this.mask.on('complete', () => {

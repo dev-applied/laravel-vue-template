@@ -4,6 +4,7 @@ import useHttp from "@/composables/useHttp"
 import get from "lodash.get"
 import cloneDeep from "lodash.clonedeep"
 import {useMessageStore} from "@/stores/message.ts"
+import FormInvalidError from "@/utils/FormInvalidError"
 
 const props = withDefaults(defineProps<{
   endpoint: MaybeRef<string>,
@@ -25,12 +26,20 @@ const props = withDefaults(defineProps<{
    * Save button that needed two clicks by moving from `blur` to `invalid-input`.
    */
   validateOn?: MaybeRef<string>,
+  /**
+   * Fields whose server errors clear together. Laravel puts a cross-field
+   * error on one field (`required_with` on the link, `after:starts_at` on the
+   * end date), but the user often fixes it by changing the other one. Editing
+   * any field in a group clears the server errors of every field in it.
+   */
+  errorGroups?: string[][],
 }>(), {
   method: 'post',
   hideSuccess: false,
   hideValidationErrors: false,
   successMessage: 'Success',
   validateOn: 'invalid-input',
+  errorGroups: () => [],
 })
 
 
@@ -40,7 +49,10 @@ const form = ref()
 const errorBag = ref<{ [key: string]: string }>({})
 const loading = ref<boolean>(false)
 const {$http} = useHttp()
-const previousData = ref<any>(null)
+// Snapshot from the start, so the first edit after a 422 is compared with what
+// was sent. It used to start empty, so that first edit only took the snapshot
+// and the error stayed until a second change.
+const previousData = ref<any>(cloneDeep(toValue(props.data)))
 
 const getErrors = (field: string) => {
   return get(errorBag.value, field, [])
@@ -57,13 +69,12 @@ watch(() => toValue(props.data), (newData) => {
     return
   }
 
-  // Check each field that has an error
-  Object.keys(errorBag.value).forEach((field) => {
-    const newValue = get(newData, field)
-    const oldValue = get(previousData.value, field)
+  const changed = (field: string) => get(newData, field) !== get(previousData.value, field)
 
-    // If the field value has changed, clear its error
-    if (newValue !== oldValue) {
+  // Clear a field's error when it, or any field grouped with it, has changed.
+  Object.keys(errorBag.value).forEach((field) => {
+    const group = props.errorGroups.find(g => g.includes(field)) ?? [field]
+    if (group.some(changed)) {
       clearError(field)
     }
   })
@@ -96,7 +107,10 @@ const focusFirstError = async () => {
 const submit: () => Promise<void> = async () => {
   if (!((await toValue(form).validate()).valid)) {
     await focusFirstError()
-    throw new Error('Form is invalid')
+    // Still a rejection, so a caller awaiting submit() stops here. Its own
+    // class lets AppErrorBoundary ignore it when a Save is wired as
+    // @click="submit" with nothing catching it.
+    throw new FormInvalidError()
   }
 
   const endpoint = toValue(props.endpoint)

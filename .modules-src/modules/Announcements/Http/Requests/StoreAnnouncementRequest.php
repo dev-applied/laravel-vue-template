@@ -36,4 +36,20 @@ class StoreAnnouncementRequest extends FormRequest
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ];
     }
+
+    /**
+     * The names the dialog shows, so a server error reads "The button link
+     * field is required when button label is present." instead of naming
+     * action_url and action_label, which the user never sees.
+     */
+    public function attributes(): array
+    {
+        return [
+            'body'         => 'message',
+            'starts_at'    => 'start date',
+            'ends_at'      => 'end date',
+            'action_label' => 'button label',
+            'action_url'   => 'button link',
+        ];
+    }
 }

@@ -39,6 +39,50 @@ test('store creates an item with valid data', function () {
     ]);
 });
 
+test('store makes the creator the owner when no owner is given', function () {
+    // Only the owner can edit an item, so an ownerless item was uneditable.
+    $response = $this->postJson('/api/v1/items', [
+        'name'     => 'No owner picked',
+        'status'   => ItemStatus::Active->value,
+        'priority' => 2,
+        'owner_id' => null,
+    ], $this->auth);
+
+    $response->assertCreated()->assertJsonPath('data.owner.id', $this->user->id);
+
+    $item = Item::where('name', 'No owner picked')->firstOrFail();
+
+    $this->patchJson("/api/v1/items/{$item->id}", ['priority' => 5], $this->auth)
+        ->assertOk();
+});
+
+test('store makes the creator the owner when owner_id is left out', function () {
+    $this->postJson('/api/v1/items', [
+        'name'     => 'Owner omitted',
+        'status'   => ItemStatus::Active->value,
+        'priority' => 2,
+    ], $this->auth)->assertCreated()->assertJsonPath('data.owner.id', $this->user->id);
+});
+
+test('update keeps the current owner when owner_id is cleared', function () {
+    $item = Item::factory()->ownedBy($this->user->id)->create(['priority' => 1]);
+
+    $this->patchJson("/api/v1/items/{$item->id}", ['owner_id' => null, 'priority' => 4], $this->auth)
+        ->assertOk()
+        ->assertJsonPath('data.owner.id', $this->user->id);
+
+    $this->assertDatabaseHas('items', ['id' => $item->id, 'owner_id' => $this->user->id, 'priority' => 4]);
+});
+
+test('update can still hand the item to another owner', function () {
+    $other = User::factory()->create();
+    $item  = Item::factory()->ownedBy($this->user->id)->create();
+
+    $this->patchJson("/api/v1/items/{$item->id}", ['owner_id' => $other->id], $this->auth)
+        ->assertOk()
+        ->assertJsonPath('data.owner.id', $other->id);
+});
+
 test('store validates required fields', function () {
     $response = $this->postJson('/api/v1/items', [], $this->auth);
 

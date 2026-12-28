@@ -10,7 +10,8 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 
 ## Form errors wait for the user
 
-- [~] **`AppServerValidationForm` defaults to `validate-on="invalid-input"`, not `eager`.** `eager` painted every required field red on load and again on every dialog reopen. The Users and Announcements dialogs swap the `blur` they used to get around it for an explicit `invalid-input` (also in `.modules-src/` and dev-applied/laravel-vue-modules). `feature/form-validate-after-input`
+- [x] **`AppServerValidationForm` defaults to `validate-on="invalid-input"`, not `eager`.** `eager` painted every required field red on load and again on every dialog reopen. The Users and Announcements dialogs swap the `blur` they used to get around it for an explicit `invalid-input` (also in `.modules-src/` and dev-applied/laravel-vue-modules): 2026-12-28
+- [~] **Form bugs found while checking the new default.** Save with a rule failing no longer swaps the page for "Something went wrong" (the error boundary lets `FormInvalidError` pass). Every Vuetify field gets `aria-invalid` while it shows an error (`plugins/ariaInvalid.ts`). The announcement dialog shows its own field errors and has padding. The items spinner pairs with the item load. The date label stays above its mask. `AppNumberInput` follows its form's `validate-on`. An item saved without an owner belongs to its creator. `fix/form-bugs-after-validation`
 
 ## Vite watch list pinned to the project root
 

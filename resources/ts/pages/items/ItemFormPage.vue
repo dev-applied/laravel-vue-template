@@ -93,6 +93,8 @@
                   :item-title="(u: any) => u.full_name"
                   :item-value="(u: any) => u.id"
                   :error-messages="getErrors('owner_id')"
+                  :hint="isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
+                  persistent-hint
                   clearable
                 />
               </v-col>
@@ -110,7 +112,7 @@
             <v-btn
               color="primary"
               :loading="submitting"
-              @click="trySubmit(submit)"
+              @click="submit"
             >
               {{ isEdit ? 'Save' : 'Create' }}
             </v-btn>
@@ -118,6 +120,16 @@
         </template>
       </app-server-validation-form>
     </v-card>
+
+    <!-- Pairs with the card's v-if="!loading". It used to sit after the
+         checklist panel, so its v-else paired with that panel instead and the
+         spinner ran forever on every new item and in every project without the
+         Checklists module. -->
+    <v-progress-circular
+      v-else
+      indeterminate
+      class="d-block mx-auto mt-12"
+    />
 
     <!-- Checklists attach to a SUBJECT, so the panel belongs on the screen that
          already shows that subject rather than on a page of its own. Only once
@@ -128,12 +140,6 @@
       subject-type="item"
       :subject-id="$route.params.id"
       class="mt-6"
-    />
-
-    <v-progress-circular
-      v-else
-      indeterminate
-      class="d-block mx-auto mt-12"
     />
   </v-container>
 </template>
@@ -225,13 +231,6 @@ export default defineComponent({
         due_date:    item.due_date    ?? null,
         owner_id:    item.owner_id    ?? null,
       }
-    },
-    // AppServerValidationForm#submit throws on client-side validation failure
-    // (intentional, so the form can report invalid state). We don't want that
-    // to surface as an unhandled rejection from a button click — the form
-    // itself already shows the per-field errors.
-    async trySubmit(submit: () => Promise<void>) {
-      try { await submit() } catch { /* validation surfaced in form */ }
     },
     onSuccess() {
       this.$router.push(this.$routeTo(this.ROUTES.ITEMS_LIST))

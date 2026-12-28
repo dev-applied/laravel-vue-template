@@ -152,7 +152,9 @@ test('the expiry is read as milliseconds', function () {
     // in the year 57000 and the subscription never expires.
     post_event()->assertOk();
 
-    expect(UserEntitlement::firstOrFail()->current_period_end->year)->toBe(now()->year);
+    // The fixture expires a month out, so compare with that month's year. Against
+    // now()->year this failed every December.
+    expect(UserEntitlement::firstOrFail()->current_period_end->year)->toBe(now()->addMonth()->year);
 });
 
 test('a transfer reads the subscriber back rather than trusting the payload', function () {
