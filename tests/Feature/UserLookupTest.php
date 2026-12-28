@@ -86,3 +86,47 @@ test('a search does not let the deactivation filter escape via the OR group', fu
 
     expect($data)->toBe([]);
 });
+
+test('always returns the selected users, even past the cap or outside the search', function () {
+    // AppAutoComplete sends its current value as selected[]. Without this, an
+    // owner who sorts after the first 50 showed as a bare id on the edit page.
+    User::factory()->count(55)->create(['first_name' => 'Aaron']);
+    $owner = User::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Last']);
+
+    $ids = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?selected[]='.$owner->id)->assertOk()->json('data')
+    )->pluck('id');
+
+    expect($ids)->toContain($owner->id)->and($ids)->toHaveCount(51);
+
+    $searched = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?search=Aaron&selected[]='.$owner->id)->json('data')
+    )->pluck('id');
+
+    expect($searched)->toContain($owner->id);
+});
+
+test('a selected id is listed once even when the search already found it', function () {
+    $owner = User::factory()->create(['first_name' => 'Ola']);
+
+    $ids = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?selected[]='.$owner->id)->json('data')
+    )->pluck('id');
+
+    expect($ids->filter(fn ($id) => $id === $owner->id))->toHaveCount(1);
+});
+
+test('a full name finds its person', function () {
+    // Each word is matched on its own, so first and last name typed together
+    // still match. The whole string used to be compared with each column.
+    // Emails on .test, as the demo seed uses: "s" is in every one of them, and
+    // a per-word email match let the second word narrow nothing.
+    $staff = User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Staff', 'email' => 'staff@example.test']);
+    User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Admin', 'email' => 'admin@example.test']);
+    // "User" contains an "s", so a word matched anywhere found this one too.
+    User::factory()->create(['first_name' => 'Demo', 'last_name' => 'User', 'email' => 'user@example.test']);
+
+    $ids = collect($this->actingAs($this->viewer)->getJson('/api/v1/users?search=Demo S')->json('data'))->pluck('id');
+
+    expect($ids->all())->toBe([$staff->id]);
+});
