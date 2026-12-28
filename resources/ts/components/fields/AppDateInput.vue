@@ -16,7 +16,7 @@
     @blur="handleBlur"
     @focus="isFocused = true"
     @click:clear="clearDate"
-    @click:prepend-inner="menu = !menu"
+    @click:prepend-inner="toggleMenu"
   >
     <v-menu
       v-model="menu"
@@ -250,6 +250,16 @@ export default {
 
       this.dateError = ''
       this.$emit('update:modelValue', iso)
+    },
+    // The calendar icon opened the picker even in a read-only or disabled form
+    // (on an item the user could not edit, picking a day filled the field).
+    // Vuetify marks the input itself, so that is what decides.
+    toggleMenu() {
+      const input = (this.$refs.dateInput as any)?.$el?.querySelector('input') as HTMLInputElement | null
+      if (input?.readOnly || input?.disabled) {
+        return
+      }
+      this.menu = !this.menu
     },
     clearDate() {
       this.maskedDate = ''

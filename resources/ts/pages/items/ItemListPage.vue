@@ -28,12 +28,16 @@
       class="mb-4"
     />
 
+    <!-- mobile-breakpoint: under 600px each row stacks its columns. As a
+         table, Owner and the Edit and Delete buttons sat off the right edge
+         of a phone with nothing showing it could scroll. -->
     <app-pagination-table
       ref="table"
       endpoint="items"
       :headers="headers"
       :filters="filters"
       :items-per-page="25"
+      mobile-breakpoint="sm"
       striped-rows
       @click:row="onRowClick"
     >

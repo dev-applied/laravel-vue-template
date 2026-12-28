@@ -89,7 +89,7 @@
                   v-model="form.due_date"
                   label="Due date"
                   :error-messages="getErrors('due_date')"
-                  clearable
+                  :clearable="canEdit"
                 />
               </v-col>
               <v-col
@@ -105,7 +105,7 @@
                   :error-messages="getErrors('owner_id')"
                   :hint="!canEdit ? '' : isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
                   :persistent-hint="canEdit"
-                  clearable
+                  :clearable="canEdit"
                 />
               </v-col>
             </v-row>
