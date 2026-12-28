@@ -1,6 +1,10 @@
 <template>
+  <!-- Bottom left on a wide screen, so a toast never sits on a dialog's
+       title, its close button, or the page header. Top on a phone, where
+       dialogs open as bottom sheets with their buttons at the bottom. -->
   <div
     class="app-messages"
+    :class="{'app-messages--bottom': !smAndDown}"
   >
     <v-row
       v-for="(message, index) in messages"
@@ -21,15 +25,17 @@
 <script lang="ts">
 import {defineComponent} from "vue"
 import {mapState} from "pinia"
-import {useLayout} from "vuetify"
+import {useDisplay, useLayout} from "vuetify"
 import {useMessageStore} from "@/stores/message.ts"
 
 export default defineComponent({
   setup() {
     const {mainRect} = useLayout()
+    const {smAndDown} = useDisplay()
 
     return {
-      mainRect
+      mainRect,
+      smAndDown,
     }
   },
   computed: {
@@ -53,5 +59,14 @@ export default defineComponent({
   max-width: 600px;
   width: 100%;
   z-index: 99000;
+
+  &--bottom {
+    top: auto;
+    bottom: 16px;
+    left: 16px;
+    transform: none;
+    max-width: 400px;
+    width: calc(100% - 32px);
+  }
 }
 </style>

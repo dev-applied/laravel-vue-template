@@ -31,6 +31,14 @@ class ItemResource extends JsonResource
 
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
+
+            // What the signed-in user may do, from ItemPolicy, so the list and
+            // the edit page only offer actions that will succeed. Before, a
+            // non-owner got Edit, Delete and Save, and every save was a 403.
+            'can' => [
+                'update' => (bool) $request->user()?->can('update', $this->resource),
+                'delete' => (bool) $request->user()?->can('delete', $this->resource),
+            ],
         ];
     }
 }

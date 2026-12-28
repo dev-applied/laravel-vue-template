@@ -8,7 +8,7 @@
         @click="goBack"
       />
       <h1 class="text-headline-large ml-2">
-        {{ isEdit ? 'Edit Item' : 'New Item' }}
+        {{ isEdit ? (canEdit ? 'Edit Item' : 'Item') : 'New Item' }}
       </h1>
     </div>
 
@@ -17,7 +17,17 @@
       max-width="720"
       class="mx-auto"
     >
+      <!-- ItemPolicy lets only the owner change an item. Someone else sees it
+           read-only instead of a Save that always failed with a 403. -->
+      <v-alert
+        v-if="!canEdit"
+        type="info"
+        variant="tonal"
+        class="ma-4 mb-0"
+        text="Only this item's owner can change it."
+      />
       <app-server-validation-form
+        v-bind="canEdit ? {} : {readonly: true}"
         :endpoint="endpoint"
         :method="method"
         :data="form"
@@ -107,9 +117,10 @@
               :disabled="submitting"
               @click="goBack"
             >
-              Cancel
+              {{ canEdit ? 'Cancel' : 'Back' }}
             </v-btn>
             <v-btn
+              v-if="canEdit"
               color="primary"
               :loading="submitting"
               @click="submit"
@@ -181,6 +192,8 @@ export default defineComponent({
     return {
       form:    blankForm(),
       loading: false,
+      // From the item's `can.update`. A new item is always editable.
+      canEdit: true,
       // markRaw: a component object in data() is made reactive, which Vue warns
       // about and which deep-proxies a definition that never changes.
       checklistPanel: checklistGlob[checklistPath]
@@ -222,6 +235,8 @@ export default defineComponent({
       // for editing silently showed a blank form and saving it wiped the record.
       const item = data?.data ?? data
       if (!item) return
+
+      this.canEdit = item.can?.update ?? true
 
       this.form = {
         name:        item.name        ?? "",

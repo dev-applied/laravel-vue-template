@@ -60,7 +60,10 @@
              onto a line of its own and doubles the row height. Same fix as
              modules/Users/resources/ts/pages/UsersPage.vue. -->
         <div class="d-flex justify-end flex-nowrap ga-1">
+          <!-- Only actions ItemPolicy allows. A row click still opens the item,
+               read-only for someone who cannot edit it. -->
           <v-btn
+            v-if="item.can?.update"
             icon="edit"
             aria-label="Edit item"
             variant="text"
@@ -68,6 +71,7 @@
             @click.stop="goEdit(item.id)"
           />
           <v-btn
+            v-if="item.can?.delete"
             icon="delete"
             aria-label="Delete item"
             variant="text"
@@ -91,6 +95,19 @@ import dayjs from "@/utils/dayjs"
 // and a static path to a missing file fails the whole Vite build rather than
 // just this page. Same idiom LoginPage uses for SsoButtons.
 const exportGlob = import.meta.glob("/modules/Exports/resources/ts/components/AppExportButton.vue")
+
+// The list's filters outlive a trip to an item and back. They lived only in
+// this page's data, so opening an item and saving it returned to an unfiltered
+// list with an empty search box. Per tab, so two tabs keep separate filters.
+const FILTERS_KEY = "items.list.filters"
+const defaultFilters = () => ({search: "", status: null as string | null, owner_id: null as number | null})
+const savedFilters = (): ReturnType<typeof defaultFilters> => {
+  try {
+    return {...defaultFilters(), ...JSON.parse(sessionStorage.getItem(FILTERS_KEY) ?? "{}")}
+  } catch {
+    return defaultFilters()
+  }
+}
 const exportPath = "/modules/Exports/resources/ts/components/AppExportButton.vue"
 
 export default defineComponent({
@@ -101,11 +118,7 @@ export default defineComponent({
       // Vue warns about at runtime — it deep-proxies the whole component
       // definition for no benefit, since it never changes after load.
       exportButton: exportGlob[exportPath] ? markRaw(defineAsyncComponent(exportGlob[exportPath] as never)) : null,
-      filters: {
-        search:   "",
-        status:   null as string | null,
-        owner_id: null as number | null,
-      },
+      filters: savedFilters(),
       headers: [
         { title: "Name",     key: "name",     sortable: true },
         { title: "Status",   key: "status",   sortable: false },
@@ -115,6 +128,14 @@ export default defineComponent({
         { title: "",         key: "actions",  sortable: false, align: "end" as const, width: 120, nowrap: true },
       ],
     }
+  },
+  watch: {
+    filters: {
+      deep: true,
+      handler(filters) {
+        sessionStorage.setItem(FILTERS_KEY, JSON.stringify(filters))
+      },
+    },
   },
   methods: {
     statusColor(status: string): string {

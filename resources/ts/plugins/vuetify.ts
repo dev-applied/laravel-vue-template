@@ -69,8 +69,10 @@ export default createVuetify({
       variant: "text",
       rounded: 'lg',
     },
+    // No `counter: 255` default. It put "0 / 255" under every text field,
+    // dropdown and number field, and under Password it showed the password's
+    // length on screen. The 255-character rule stays.
     VTextField: {
-      counter: 255,
       rules: [
         (value: string) => (String(value) ? String(value).length : 0) <= 255 || 'Max 255 characters'
       ]

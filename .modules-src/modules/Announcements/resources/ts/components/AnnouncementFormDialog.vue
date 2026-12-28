@@ -30,6 +30,10 @@ export default defineComponent({
       // The server puts each pair's error on one field, but the user may fix
       // it by changing the other, so editing either clears both.
       errorGroups: [["action_label", "action_url"], ["starts_at", "ends_at"]],
+      // Same shape the server accepts: an http(s) address opens in the browser,
+      // a /path opens inside the app.
+      linkRule: (value: string) => !value || /^(https?:\/\/\S+|\/\S*)$/i.test(value)
+        || "Enter a web address starting with https:// or a page in this app starting with /.",
       placements: [
         {title: "Banner — sits above the page", value: "banner"},
         {title: "Modal — interrupts once", value: "modal"},
@@ -195,7 +199,7 @@ export default defineComponent({
             <v-col cols="12">
               <AppTextField
                 v-model="form.audience"
-                hint="Resolved by the project's AudienceResolver. `everyone` by default."
+                hint="Who sees it. Keep “everyone” unless your developer has set up other groups."
                 label="Audience"
                 :error-messages="getErrors('audience')"
                 name="audience"
@@ -224,6 +228,7 @@ export default defineComponent({
                 label="Button link"
                 :error-messages="getErrors('action_url')"
                 name="action_url"
+                :rules="[linkRule]"
               />
             </v-col>
 
