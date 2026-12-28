@@ -26,24 +26,30 @@ class UserLookupController extends Controller
 
         $users = User::query()
             ->when($search !== '', function (Builder $query) use ($search) {
-                // A name matches when every word is in the first or last name,
-                // so a full name finds its person ("Demo S" used to be compared
-                // whole with each column and found nobody). Email is matched on
-                // the whole term only: one-letter words matched nearly every
-                // address ("s" is in ".test"), so the second word narrowed
-                // nothing. Grouped so the OR cannot escape past any other
-                // constraint added below (the deactivation filter, mostly).
+                // The whole term anywhere in first name, last name or email, as
+                // before ("min" finds Admin, "grace@" finds Grace). Or, for a
+                // full name, every word starting a first or last name: "Demo S"
+                // finds Demo Staff. It used to find nobody, and matching each
+                // word anywhere also found Demo User (the "s" in "User").
+                // Grouped so the OR cannot escape past any other constraint
+                // added below (the deactivation filter, most importantly).
                 $words = preg_split('/\s+/', $search) ?: [];
 
                 $query->where(function (Builder $q) use ($words, $search) {
-                    $q->where(function (Builder $names) use ($words) {
-                        foreach ($words as $word) {
-                            $names->where(function (Builder $w) use ($word) {
-                                $w->where('first_name', 'like', "%{$word}%")
-                                    ->orWhere('last_name', 'like', "%{$word}%");
-                            });
-                        }
-                    })->orWhere('email', 'like', "%{$search}%");
+                    $q->where('first_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+
+                    if (count($words) > 1) {
+                        $q->orWhere(function (Builder $names) use ($words) {
+                            foreach ($words as $word) {
+                                $names->where(function (Builder $w) use ($word) {
+                                    $w->where('first_name', 'like', "{$word}%")
+                                        ->orWhere('last_name', 'like', "{$word}%");
+                                });
+                            }
+                        });
+                    }
                 });
             })
             // Only filter when the Users module has been installed and has run

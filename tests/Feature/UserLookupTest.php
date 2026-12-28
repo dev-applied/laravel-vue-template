@@ -123,6 +123,8 @@ test('a full name finds its person', function () {
     // a per-word email match let the second word narrow nothing.
     $staff = User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Staff', 'email' => 'staff@example.test']);
     User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Admin', 'email' => 'admin@example.test']);
+    // "User" contains an "s", so a word matched anywhere found this one too.
+    User::factory()->create(['first_name' => 'Demo', 'last_name' => 'User', 'email' => 'user@example.test']);
 
     $ids = collect($this->actingAs($this->viewer)->getJson('/api/v1/users?search=Demo S')->json('data'))->pluck('id');
 
