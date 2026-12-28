@@ -96,6 +96,9 @@
                 cols="12"
                 md="6"
               >
+                <!-- Clearable only on a new item. On edit, an empty Owner keeps the
+                     current owner (the server ignores it), so a clear button
+                     that looked like "remove the owner" did nothing. -->
                 <app-auto-complete
                   v-model="form.owner_id"
                   endpoint="users"
@@ -105,7 +108,7 @@
                   :error-messages="getErrors('owner_id')"
                   :hint="!canEdit ? '' : isEdit ? 'Leave empty to keep the current owner.' : 'Leave empty to own it yourself.'"
                   :persistent-hint="canEdit"
-                  :clearable="canEdit"
+                  :clearable="canEdit && !isEdit"
                 />
               </v-col>
             </v-row>
