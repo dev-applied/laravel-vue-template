@@ -59,6 +59,13 @@ with `resources/` (frontend) on macOS's case-insensitive filesystem.
   and still rely on `$http` / `$auth` / `$error`. `modules/Files` registers
   `$file` this way. A module that needs to augment the global property types
   ships its own `.d.ts` — `tsconfig.json` already globs `modules/**/*.ts`.
+- **Side menu**: a module MAY ship `resources/ts/nav.ts`, default exporting
+  `NavEntry[]` (`{title, icon, route, order}`, see `resources/ts/navigation.ts`).
+  Every signed-in screen (`.layout("Default")`) shows these in its side menu. An
+  entry is hidden when its route is not registered or the route's own
+  permission rules refuse the user. Name the route as a string literal: importing
+  `./routes` from `nav.ts` would register routes from inside the layout import,
+  ahead of the router. An older kernel never reads `nav.ts`.
 - **An option-pruned page must be registered through a glob, not a static
   import.** `routes.ts` is not dropped by an option, but the pages it points at
   may be — and a static `() => import(".../DroppedPage.vue")` fails the vite

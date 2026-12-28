@@ -2,6 +2,9 @@
   <v-app>
     <app-messages />
 
+    <!-- Banners that sit above the app bar (impersonation, offline). -->
+    <slot name="top" />
+
     <v-app-bar
       :elevation="1"
       color="surface"
@@ -9,23 +12,36 @@
     >
       <v-app-bar-nav-icon
         v-if="mdAndDown"
+        ref="menuButton"
+        :aria-label="drawer ? 'Close menu' : 'Open menu'"
         @click="drawer = !drawer"
+        @keydown.esc="drawer = false"
       />
 
+      <!-- No v-spacer after the title: it took half the free room, so on a
+           phone the name was cut to "Laravel …" beside empty space. The title
+           grows instead. A custom #brand should grow too (flex-grow-1). -->
       <slot name="brand">
         <v-app-bar-title class="font-weight-bold">
           {{ brand }}
         </v-app-bar-title>
       </slot>
 
-      <v-spacer />
-
       <slot name="app-bar-actions" />
 
       <slot name="user-menu">
         <v-menu>
           <template #activator="{ props: act }">
+            <!-- An icon on narrow screens, where the name crowded out the
+                 app name. The label still names the user. -->
             <v-btn
+              v-if="smAndDown"
+              v-bind="act"
+              icon="account_circle"
+              :aria-label="`Account menu for ${userName}`"
+            />
+            <v-btn
+              v-else
               v-bind="act"
               variant="text"
               append-icon="expand_more"
@@ -34,12 +50,16 @@
             </v-btn>
           </template>
           <v-list density="compact">
-            <v-list-item
-              prepend-icon="account_circle"
-              title="Profile"
-              @click="$emit('profile')"
-            />
-            <v-divider />
+            <!-- Only when there is a profile page to open. It was always shown
+                 and emitted an event nothing listened to. -->
+            <template v-if="profileTo">
+              <v-list-item
+                prepend-icon="account_circle"
+                title="Profile"
+                :to="profileTo"
+              />
+              <v-divider />
+            </template>
             <v-list-item
               prepend-icon="logout"
               title="Log out"
@@ -56,6 +76,7 @@
       :permanent="!mdAndDown"
       :temporary="mdAndDown"
       @click.self="rail = false"
+      @keydown.esc="mdAndDown && (drawer = false)"
     >
       <slot name="nav">
         <v-list
@@ -70,7 +91,15 @@
             :title="item.title"
             :to="item.to"
             :value="item.title"
-          />
+          >
+            <!-- The collapsed menu shows icons only, so name each on hover. -->
+            <v-tooltip
+              v-if="rail && !mdAndDown"
+              activator="parent"
+              location="end"
+              :text="item.title"
+            />
+          </v-list-item>
         </v-list>
         <!--
           Says why it is empty instead of rendering a blank column. `navItems`
@@ -97,22 +126,25 @@
           <v-list-item
             :prepend-icon="rail ? 'chevron_right' : 'chevron_left'"
             :title="rail ? '' : 'Collapse'"
+            :aria-label="rail ? 'Expand menu' : 'Collapse menu'"
             @click.stop="rail = !rail"
           />
         </v-list>
       </template>
     </v-navigation-drawer>
 
-    <v-main>
-      <v-container :fluid="fluid">
-        <v-slide-x-reverse-transition mode="out-in">
-          <span class="transition-wrapper">
-            <app-error-boundary name="AdminLayout">
-              <slot />
-            </app-error-boundary>
-          </span>
-        </v-slide-x-reverse-transition>
-      </v-container>
+    <!-- No v-container here: every page wraps itself in one, and a second
+         container doubled the page padding. -->
+    <!-- inert while the phone menu is open: the page behind the backdrop
+         cannot take focus, so Tab stays in the menu and the top bar. -->
+    <v-main :inert="mdAndDown && drawer">
+      <v-slide-x-reverse-transition mode="out-in">
+        <span class="transition-wrapper">
+          <app-error-boundary name="AdminLayout">
+            <slot />
+          </app-error-boundary>
+        </span>
+      </v-slide-x-reverse-transition>
     </v-main>
 
     <update-detector />
@@ -148,21 +180,37 @@ export default defineComponent({
       type:    Array as PropType<NavItem[]>,
       default: () => [],
     },
-    fluid: {
-      type:    Boolean,
-      default: true,
+    /** Where Profile goes. Without it the user menu has no Profile item. */
+    profileTo: {
+      type:    [String, Object] as PropType<RouteLocationRaw | null>,
+      default: null,
     },
   },
-  emits: ["profile", "logout"],
+  emits: ["logout"],
   setup() {
-    const { mdAndDown } = useDisplay()
-    return { mdAndDown }
+    const { mdAndDown, smAndDown } = useDisplay()
+    return { mdAndDown, smAndDown }
   },
   data() {
     return {
-      drawer: true,
+      // Closed on phones: a temporary drawer that starts open covers the page
+      // on every load.
+      drawer: !this.mdAndDown,
       rail:   false,
     }
+  },
+  watch: {
+    // Closing the phone menu by any path (Escape, the backdrop, a menu choice)
+    // returns focus to the button that opened it, instead of dropping it on the
+    // page. A watcher, not the drawer's update event: Escape sets the value
+    // directly and never fired that event.
+    drawer(open: boolean) {
+      if (!open && this.mdAndDown) {
+        this.$nextTick(() => {
+          ((this.$refs.menuButton as {$el?: HTMLElement} | undefined)?.$el)?.focus()
+        })
+      }
+    },
   },
 })
 </script>
