@@ -91,6 +91,8 @@ export default defineComponent({
       </v-btn>
     </div>
 
+    <!-- Search and Status keep a minimum width and wrap instead of shrinking:
+         at phone width the search box was squeezed to "Se...". -->
     <v-card class="mb-4">
       <v-card-text class="d-flex ga-3 flex-wrap align-center">
         <AppTextField
@@ -100,7 +102,7 @@ export default defineComponent({
           hide-details
           label="Search"
           name="search"
-          style="max-width: 240px"
+          style="flex: 1 1 200px; min-width: 200px; max-width: 240px"
           @update:model-value="load"
         />
         <AppSelect
@@ -109,7 +111,7 @@ export default defineComponent({
           hide-details
           :items="statuses"
           label="Status"
-          style="max-width: 200px"
+          style="flex: 1 1 160px; min-width: 160px; max-width: 200px"
           @update:model-value="load"
         />
         <v-switch

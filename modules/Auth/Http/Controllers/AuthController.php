@@ -47,7 +47,10 @@ class AuthController extends Controller
 
         RateLimiter::clear($key);
 
-        $user->update(['last_login_at' => now()]);
+        // forceFill, not update(): last_login_at is not in User::$fillable (it
+        // must not be settable from a request), so update() dropped it without
+        // a word and the Users screen said "Last seen: Never" for everyone.
+        $user->forceFill(['last_login_at' => now()])->save();
 
         $token = $user->createToken('auth-token');
 

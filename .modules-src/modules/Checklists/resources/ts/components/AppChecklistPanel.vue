@@ -41,6 +41,11 @@ export default defineComponent({
   props: {
     subjectType: {type: String, required: true},
     subjectId: {type: [Number, String] as PropType<number | string>, required: true},
+    // The host page sets this when the user may not change the record (the
+    // item page does for someone else's item). The panel then lists checklists
+    // without Start, Complete, evidence or answer controls. The server does not
+    // check this itself; see the module README.
+    readonly: {type: Boolean, default: false},
   },
   data() {
     return {
@@ -133,24 +138,26 @@ export default defineComponent({
     <v-card-title class="d-flex align-center flex-wrap ga-2">
       <span class="text-title-large">Checklists</span>
       <v-spacer />
-      <v-select
-        v-model="selectedTemplate"
-        :items="templates"
-        item-title="name"
-        item-value="id"
-        density="compact"
-        hide-details
-        placeholder="Start a checklist…"
-        style="max-width: 260px"
-        aria-label="Choose a checklist template"
-      />
-      <v-btn
-        color="primary"
-        :disabled="!selectedTemplate"
-        @click="start"
-      >
-        Start
-      </v-btn>
+      <template v-if="!readonly">
+        <v-select
+          v-model="selectedTemplate"
+          :items="templates"
+          item-title="name"
+          item-value="id"
+          density="compact"
+          hide-details
+          placeholder="Start a checklist…"
+          style="max-width: 260px"
+          aria-label="Choose a checklist template"
+        />
+        <v-btn
+          color="primary"
+          :disabled="!selectedTemplate"
+          @click="start"
+        >
+          Start
+        </v-btn>
+      </template>
     </v-card-title>
 
     <v-divider />
@@ -179,7 +186,7 @@ export default defineComponent({
           </v-chip>
           <v-spacer />
           <v-btn
-            v-if="checklist.status !== 'complete'"
+            v-if="checklist.status !== 'complete' && !readonly"
             color="success"
             variant="tonal"
             size="small"
@@ -232,7 +239,7 @@ export default defineComponent({
               <div class="d-flex align-center ga-2">
                 <component
                   :is="evidence"
-                  v-if="evidence && item.requires_evidence && checklist.status !== 'complete'"
+                  v-if="evidence && item.requires_evidence && checklist.status !== 'complete' && !readonly"
                   v-model="item.file_id"
                   label="Photo"
                 />
@@ -247,7 +254,7 @@ export default defineComponent({
                     v-for="option in answers"
                     :key="option.value"
                     :value="option.value"
-                    :disabled="checklist.status === 'complete' || busy === item.id"
+                    :disabled="readonly || checklist.status === 'complete' || busy === item.id"
                     size="small"
                     @click="answer(checklist, item, option.value)"
                   >

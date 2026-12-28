@@ -148,12 +148,16 @@
     <!-- Checklists attach to a SUBJECT, so the panel belongs on the screen that
          already shows that subject rather than on a page of its own. Only once
          the item exists — there is nothing to inspect before it is saved. -->
+    <!-- Same width as the form card above it (it spanned the whole page), and
+         read-only for someone who cannot change the item. -->
     <component
       :is="checklistPanel"
       v-if="checklistPanel && isEdit"
       subject-type="item"
       :subject-id="$route.params.id"
-      class="mt-6"
+      :readonly="!canEdit"
+      max-width="720"
+      class="mt-6 mx-auto"
     />
   </v-container>
 </template>
