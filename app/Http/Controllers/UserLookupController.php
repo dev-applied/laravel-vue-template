@@ -26,13 +26,18 @@ class UserLookupController extends Controller
 
         $users = User::query()
             ->when($search !== '', function (Builder $query) use ($search) {
-                // Grouped so the OR cannot escape past any other constraint
+                // Every word must match first name, last name or email, so a
+                // full name finds its person: "Demo S" used to search for the
+                // whole string in each column and found nobody. Each word's OR
+                // is grouped so it cannot escape past any other constraint
                 // added below (the deactivation filter, most importantly).
-                $query->where(function (Builder $q) use ($search) {
-                    $q->where('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
+                foreach (preg_split('/\s+/', $search) ?: [] as $word) {
+                    $query->where(function (Builder $q) use ($word) {
+                        $q->where('first_name', 'like', "%{$word}%")
+                            ->orWhere('last_name', 'like', "%{$word}%")
+                            ->orWhere('email', 'like', "%{$word}%");
+                    });
+                }
             })
             // Only filter when the Users module has been installed and has run
             // its migration — the kernel `users` table has no such column.

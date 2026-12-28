@@ -115,3 +115,15 @@ test('a selected id is listed once even when the search already found it', funct
 
     expect($ids->filter(fn ($id) => $id === $owner->id))->toHaveCount(1);
 });
+
+test('a full name finds its person', function () {
+    // Each word is matched on its own, so first and last name typed together
+    // still match. The whole string used to be compared with each column.
+    // Fixed emails: a random one could contain an "s" and match the second word.
+    $staff = User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Staff', 'email' => 'staff@example.com']);
+    User::factory()->create(['first_name' => 'Demo', 'last_name' => 'Admin', 'email' => 'demo.admin@example.com']);
+
+    $ids = collect($this->actingAs($this->viewer)->getJson('/api/v1/users?search=Demo S')->json('data'))->pluck('id');
+
+    expect($ids->all())->toBe([$staff->id]);
+});
