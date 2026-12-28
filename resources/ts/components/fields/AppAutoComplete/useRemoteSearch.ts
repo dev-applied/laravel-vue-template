@@ -85,12 +85,17 @@ export function useRemoteSearch<T = any>(options: UseRemoteSearchOptions<T>) {
   }
 
   function parseResponse(response: LaravelPaginatorResponse<T>): PaginatedResult<T> {
+    const items = normalizeItems(response.data ?? [])
+    // An endpoint that returns a plain list ({data: [...]}, like the kernel's
+    // `users` lookup) is one complete page. Reading its missing page numbers
+    // as undefined asked for page NaN, never reached a last page, and kept
+    // loading for as long as the list was open.
     return {
-      items: normalizeItems(response.data),
-      currentPage: response.current_page,
-      lastPage: response.last_page,
-      total: response.total,
-      perPage: Number(response.per_page),
+      items,
+      currentPage: Number(response.current_page ?? 1),
+      lastPage: Number(response.last_page ?? 1),
+      total: Number(response.total ?? items.length),
+      perPage: Number(response.per_page ?? items.length),
     }
   }
 
@@ -175,7 +180,7 @@ export function useRemoteSearch<T = any>(options: UseRemoteSearchOptions<T>) {
 
   async function loadNextPage() {
     if (loading.value) return
-    if (pagination.value.currentPage >= pagination.value.lastPage) return
+    if (finished.value) return
 
     // if (isSearchInvalid()) return
 
@@ -204,7 +209,12 @@ export function useRemoteSearch<T = any>(options: UseRemoteSearchOptions<T>) {
     }
   }
 
-  const finished = computed(() => pagination.value.currentPage >= pagination.value.lastPage)
+  // Not a number counts as finished, so a malformed response cannot start an
+  // endless run of "next page" requests.
+  const finished = computed(() => {
+    const {currentPage, lastPage} = pagination.value
+    return !Number.isFinite(currentPage) || !Number.isFinite(lastPage) || currentPage >= lastPage
+  })
 
   return {
     items,

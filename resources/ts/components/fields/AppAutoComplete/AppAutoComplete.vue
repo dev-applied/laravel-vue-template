@@ -12,6 +12,7 @@
     <VTextField
       v-if="initialLoading"
       v-bind="mergedProps"
+      :label="labelPosition === 'inside' ? label : undefined"
       :model-value="''"
       readonly
       loading
@@ -30,14 +31,18 @@
       </template>
     </VTextField>
 
+    <!-- :label as well as the #label slot: the slot draws the label (with the
+         required star), and the prop gives the clear and menu buttons their
+         accessible names ("Clear Owner" instead of "Clear "). -->
     <VAutocomplete
       v-else
       v-bind="mergedProps"
       v-model="modelValue"
+      :label="labelPosition === 'inside' ? label : undefined"
       no-filter
       :items="finalItems"
       :loading="searchLoading"
-      hide-selected
+      :hide-selected="multiple"
       :chips="multiple"
       :multiple="multiple"
       :item-value="itemValue"
@@ -194,7 +199,13 @@ const filteredSlotNames = computed(() => {
 const combinedFilters = computed(() => {
   const f: Record<string, any> = {...props.filters}
   f.search = search.value
-  f.key = props.itemValue
+  // Only a column name means anything to the server. A function item-value
+  // (`:item-value="(u) => u.id"`) is a new function on every parent render,
+  // so sending it made every keystroke elsewhere in the form count as a filter
+  // change and reload the list, and the server received `key=u=>u.id`.
+  if (typeof props.itemValue === 'string') {
+    f.key = props.itemValue
+  }
   f.excludeIds = props.excludeIds
   if (modelValue.value) {
     f.selected = ensureArray(modelValue.value)

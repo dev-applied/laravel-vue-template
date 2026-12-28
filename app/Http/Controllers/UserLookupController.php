@@ -46,6 +46,22 @@ class UserLookupController extends Controller
             ->limit(50)
             ->get(['id', 'first_name', 'last_name', 'email']);
 
+        // AppAutoComplete sends the current value as selected[]. Add any selected
+        // user the search or the 50-row limit left out, so the field shows a name
+        // instead of a bare id. Not filtered by deactivation: a deactivated
+        // owner is still the current owner.
+        $selected = collect((array) $request->query('selected', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->diff($users->pluck('id'))
+            ->values();
+
+        if ($selected->isNotEmpty()) {
+            $users = $users->concat(
+                User::query()->whereIn('id', $selected)->get(['id', 'first_name', 'last_name', 'email'])
+            );
+        }
+
         return response()->json([
             'data' => $users->map(fn (User $user) => [
                 'id'        => $user->id,

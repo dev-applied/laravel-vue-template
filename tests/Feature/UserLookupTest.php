@@ -86,3 +86,32 @@ test('a search does not let the deactivation filter escape via the OR group', fu
 
     expect($data)->toBe([]);
 });
+
+test('always returns the selected users, even past the cap or outside the search', function () {
+    // AppAutoComplete sends its current value as selected[]. Without this, an
+    // owner who sorts after the first 50 showed as a bare id on the edit page.
+    User::factory()->count(55)->create(['first_name' => 'Aaron']);
+    $owner = User::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Last']);
+
+    $ids = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?selected[]='.$owner->id)->assertOk()->json('data')
+    )->pluck('id');
+
+    expect($ids)->toContain($owner->id)->and($ids)->toHaveCount(51);
+
+    $searched = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?search=Aaron&selected[]='.$owner->id)->json('data')
+    )->pluck('id');
+
+    expect($searched)->toContain($owner->id);
+});
+
+test('a selected id is listed once even when the search already found it', function () {
+    $owner = User::factory()->create(['first_name' => 'Ola']);
+
+    $ids = collect(
+        $this->actingAs($this->viewer)->getJson('/api/v1/users?selected[]='.$owner->id)->json('data')
+    )->pluck('id');
+
+    expect($ids->filter(fn ($id) => $id === $owner->id))->toHaveCount(1);
+});
