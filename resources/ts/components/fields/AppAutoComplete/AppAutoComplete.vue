@@ -176,8 +176,11 @@ const props = defineProps({
   label: {type: String, default: undefined},
   newItemKey: {type: String, default: "newItem"},
   excludeIds: {type: Array as PropType<PrimitiveId[]>, default: () => []},
-  disabled: {type: Boolean, default: false},
-  readonly: {type: Boolean, default: false},
+  // null, not false, when not set: Vuetify reads `readonly ?? form readonly`,
+  // so an explicit false overrode a read-only form and left this one field
+  // editable (the Owner field on a read-only item still opened and cleared).
+  disabled: {type: Boolean, default: null},
+  readonly: {type: Boolean, default: null},
   mandatory: {type: Boolean, default: false},
   errorMessages: {type: [String, Array] as PropType<string | readonly string[]>, default: () => []},
   static: {type: Boolean, default: false},
