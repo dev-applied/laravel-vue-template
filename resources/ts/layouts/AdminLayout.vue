@@ -12,8 +12,10 @@
     >
       <v-app-bar-nav-icon
         v-if="mdAndDown"
+        ref="menuButton"
         :aria-label="drawer ? 'Close menu' : 'Open menu'"
         @click="drawer = !drawer"
+        @keydown.esc="drawer = false"
       />
 
       <!-- No v-spacer after the title: it took half the free room, so on a
@@ -75,6 +77,7 @@
       :temporary="mdAndDown"
       @click.self="rail = false"
       @keydown.esc="mdAndDown && (drawer = false)"
+      @update:model-value="onDrawerChange"
     >
       <slot name="nav">
         <v-list
@@ -89,7 +92,15 @@
             :title="item.title"
             :to="item.to"
             :value="item.title"
-          />
+          >
+            <!-- The collapsed menu shows icons only, so name each on hover. -->
+            <v-tooltip
+              v-if="rail && !mdAndDown"
+              activator="parent"
+              location="end"
+              :text="item.title"
+            />
+          </v-list-item>
         </v-list>
         <!--
           Says why it is empty instead of rendering a blank column. `navItems`
@@ -186,6 +197,17 @@ export default defineComponent({
       drawer: !this.mdAndDown,
       rail:   false,
     }
+  },
+  methods: {
+    // Closing the phone menu returns focus to the button that opened it,
+    // instead of dropping it on the page.
+    onDrawerChange(open: boolean) {
+      if (!open && this.mdAndDown) {
+        this.$nextTick(() => {
+          ((this.$refs.menuButton as {$el?: HTMLElement} | undefined)?.$el)?.focus()
+        })
+      }
+    },
   },
 })
 </script>
