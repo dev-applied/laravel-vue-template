@@ -8,7 +8,8 @@ services:
             - "$DOCKER_DOMAIN:host-gateway"
         environment:
             XDEBUG_CONFIG: remote_host=host.docker.internal
-            PHP_EXTENSION_XDEBUG: 1
+            # Xdebug is off by default. To debug: PHP_EXTENSION_XDEBUG=1 docker compose up -d, then send XDEBUG_TRIGGER=1 with the request.
+            PHP_EXTENSION_XDEBUG: '${PHP_EXTENSION_XDEBUG:-0}'
             PHP_EXTENSION_MYSQLI: 1
             PHP_EXTENSION_BCMATH: 1
             PHP_INI_MEMORY_LIMIT: 4g
@@ -20,7 +21,7 @@ services:
             PHP_EXTENSION_PDO_SQLITE: 1
             PHP_INI_UPLOAD_MAX_FILESIZE: 1g
             PHP_INI_XDEBUG__REMOTE_START: 1
-            PHP_INI_XDEBUG__START_WITH_REQUEST: 'yes'
+            PHP_INI_XDEBUG__START_WITH_REQUEST: 'trigger'
             PHP_IDE_CONFIG: 'serverName=$DOCKER_DOMAIN'
             STARTUP_COMMAND_1: composer install
         #     Uncomment the 3 lines below to enable the scheduler cron
@@ -64,14 +65,14 @@ services:
 #            - ./:/usr/src/app/
 #        environment:
 #            XDEBUG_CONFIG: remote_host=host.docker.internal
-#            PHP_EXTENSION_XDEBUG: 1
+#            PHP_EXTENSION_XDEBUG: '${PHP_EXTENSION_XDEBUG:-0}'
 #            PHP_EXTENSION_MYSQLI: 1
 #            PHP_INI_MEMORY_LIMIT: 4g
 #            PHP_EXTENSION_GD: 1
 #            PHP_EXTENSION_BZ2: 1
 #            PHP_EXTENSION_IMAGICK: 1
 #            PHP_INI_XDEBUG__REMOTE_START: 1
-#            PHP_INI_XDEBUG__START_WITH_REQUEST: 'yes'
+#            PHP_INI_XDEBUG__START_WITH_REQUEST: 'trigger'
 #            PHP_IDE_CONFIG: 'serverName=horizon'
 #        # `default` for the shared mysqldb8 / redis containers, `app` so it
 #        # resolves this stack's `webserver` and not a sibling project's.
