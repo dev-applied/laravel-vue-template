@@ -41,6 +41,16 @@
             :type="favorite.type"
             @change="(starred: boolean) => !starred && forget(favorite.id)"
           />
+          <!-- A record that is gone or hidden has no star to click, so the
+               entry had no way off the list. -->
+          <v-btn
+            v-else
+            aria-label="Remove this unavailable favorite"
+            icon="close"
+            size="small"
+            variant="text"
+            @click="removeEntry(favorite.id)"
+          />
         </template>
       </v-list-item>
     </v-list>

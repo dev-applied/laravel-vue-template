@@ -39,6 +39,7 @@
 </template>
 
 <script lang="ts">
+import {calendarDateToLocal} from "@/utils/calendarDate"
 import {IMask} from 'vue-imask'
 import type {PropType} from "vue"
 
@@ -83,9 +84,9 @@ export default {
     },
     datePickerModel: {
       get() {
-        const iso = this.toIsoString(this.maskedDate)
-
-        return iso ? new Date(iso) : null
+        // Local midnight of that day. new Date(iso) is midnight UTC, so the
+        // calendar highlighted the day before in any zone behind UTC.
+        return calendarDateToLocal(this.toIsoString(this.maskedDate))
       },
       set(value: Date | null) {
         if (!value) {

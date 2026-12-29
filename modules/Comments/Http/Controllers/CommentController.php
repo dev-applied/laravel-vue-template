@@ -39,7 +39,13 @@ class CommentController extends Controller
             ->oldest('id')
             ->get();
 
-        return response()->json(['comments' => CommentResource::collection($comments)]);
+        // The composer offers the internal-note switch from this flag. A page
+        // used to guess it from a permission name, and a guess that disagreed
+        // with the gate offered a switch whose every post was refused.
+        return response()->json([
+            'comments'        => CommentResource::collection($comments),
+            'canPostInternal' => $this->canSeeInternal($request),
+        ]);
     }
 
     public function store(StoreCommentRequest $request, string $type, int $id): JsonResponse

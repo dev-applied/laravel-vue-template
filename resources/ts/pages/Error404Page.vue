@@ -31,45 +31,40 @@
 
 <script lang="ts">
 import { defineComponent } from "vue"
+import { getAuthToken } from "@/plugins/authToken"
+import { useUserStore } from "@/stores/user"
 
 export default defineComponent({
   name: "ErrorFourOhFour",
-  mounted() {
-    document.querySelector("body")!.classList.add("not-found")
+  created() {
+    // A typed URL to a missing page runs no sign-in check, so nothing loaded
+    // the user and App.vue could not tell a signed-in visitor (who keeps the
+    // menu) from a signed-out one. Only with a saved sign-in: a visitor with
+    // none stays on the bare page.
+    if (getAuthToken()) useUserStore().loadUser()
   },
-  beforeUnmount() {
-    document.querySelector("body")!.classList.remove("not-found")
-  }
 })
 </script>
 
-<style>
+<style scoped>
 /* The whole page is a themed illustration: `primary` is the sky, `on-primary`
    is the clouds, the rules, the text and the button face. Using tokens rather
-   than a fixed mint green means a brand palette reaches the 404 page too. */
-body.not-found {
-  background: rgb(var(--v-theme-primary)) !important;
+   than a fixed mint green means a brand palette reaches the 404 page too.
+
+   It is painted on this element, not on <body>. Signed in, the page sits
+   inside the app's top bar and side menu, and body-level rules (a font, a
+   text color, a 700px height cap) leaked onto them. `isolation` keeps the
+   clouds' negative z-index above this element's own sky, and the height
+   fills whatever the layout leaves below its bars. */
+#FourOhFour {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: calc(100dvh - var(--v-layout-top, 0px) - var(--v-layout-bottom, 0px));
+  background: rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-on-primary));
   font-family: 'Open Sans', sans-serif;
-  max-height: 700px;
-  overflow: hidden;
 }
-
-/* Without this the app root paints its own opaque background over the body and
-   the entire illustration disappears — which is exactly what happened between
-   the Vuetify 2 and 3 upgrades. This selector used to read
-   `.theme--light.v-application`, a v2 class pair that matches nothing in v3/v4
-   (the root carries `v-theme--<name>` now), so it silently stopped applying:
-   white app over green body, white clouds on white, white text on white. The
-   page rendered as three dark words and a stripe of green at the bottom.
-   `color` is set here too — v-application sets its own, so the body's never won. */
-.not-found .v-application {
-  background: transparent !important;
-  color: rgb(var(--v-theme-on-primary));
-}
-</style>
-
-<style scoped>
 
 .c {
   text-align: center;
@@ -109,7 +104,7 @@ body.not-found {
   position: relative;
   display: inline-block;
   width: 358px;
-  max-width: 90vw;
+  max-width: 100%;
   padding: 5px;
   z-index: 5;
   font-size: 25px;

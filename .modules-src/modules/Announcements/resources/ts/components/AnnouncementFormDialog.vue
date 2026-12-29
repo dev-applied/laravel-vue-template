@@ -204,7 +204,7 @@ export default defineComponent({
             <v-col cols="12">
               <AppTextField
                 v-model="form.audience"
-                hint="Who sees it. Keep “everyone” unless your developer has set up other groups."
+                hint="Who sees it. Leave it as “everyone” unless you were given the name of another group."
                 label="Audience"
                 :error-messages="getErrors('audience')"
                 name="audience"

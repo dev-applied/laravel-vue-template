@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import {ref} from "vue"
+import {onMounted, ref} from "vue"
 import useExport from "@modules/Exports/resources/ts/composables/useExport"
 
 /**
@@ -23,8 +23,15 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ done: [] }>()
 
-const {running, current, start, download} = useExport()
+const {running, current, start, download, sources} = useExport()
 const failed = ref<string | null>(null)
+
+// Shown only when this user may export the source. It always rendered, and a
+// user without the source's ability got a 403 toast on click.
+const allowed = ref(false)
+onMounted(async () => {
+  allowed.value = (await sources()).some(s => s.key === props.source)
+})
 
 async function run(format: string) {
   failed.value = null
@@ -44,7 +51,10 @@ async function run(format: string) {
 </script>
 
 <template>
-  <div class="d-inline-flex align-center">
+  <div
+    v-if="allowed"
+    class="d-inline-flex align-center"
+  >
     <!-- One format: a plain button. Several: a menu. -->
     <v-btn
       v-if="formats.length === 1"

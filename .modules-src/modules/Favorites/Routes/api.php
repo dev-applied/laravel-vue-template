@@ -12,4 +12,8 @@ Route::middleware('auth:sanctum')->prefix('favorites')->name('favorites.')->grou
     Route::get('/', [FavoriteController::class, 'index'])->name('index');
     Route::post('/{type}/{id}', [FavoriteController::class, 'toggle'])->name('toggle');
     Route::delete('/{type}/{id}', [FavoriteController::class, 'destroy'])->name('destroy');
+    // One entry of the user's own list, by its id. For a starred record that
+    // was deleted or is no longer visible: the route above has to find the
+    // record, so such an entry could never be removed.
+    Route::delete('/{favorite}', [FavoriteController::class, 'forget'])->whereNumber('favorite')->name('forget');
 });

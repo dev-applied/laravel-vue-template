@@ -36,7 +36,7 @@ import AdminLayout from "@/layouts/AdminLayout.vue"
 import AppNetworkBanner from "@/components/AppNetworkBanner.vue"
 import AppImpersonationBanner from "@/components/AppImpersonationBanner.vue"
 import {displayName} from "@/stores/user"
-import {visibleNavItems} from "@/navigation"
+import {navEntries, visibleNavItems} from "@/navigation"
 import {KERNEL_ROUTES} from "@/router/kernel-routes"
 
 // The palette is mounted HERE, once, rather than per page: its open state is
@@ -91,7 +91,10 @@ export default defineComponent({
   },
   methods: {
     async loadAbilities() {
-      const {status, data} = await this.$http.get("/abilities").catch((e: any) => e)
+      // Named, not only the defined gates: a super-admin let through by
+      // Gate::before() has no defined gate to list.
+      const names = [...new Set(navEntries().map(entry => entry.ability).filter((a): a is string => !!a))]
+      const {status, data} = await this.$http.get("/abilities", {params: {names}}).catch((e: any) => e)
       // On failure gated entries stay hidden. The screens themselves still
       // enforce access, so a missing entry is the safe way to be wrong.
       if (status === 200) {

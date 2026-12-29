@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Files\Models;
 
+use App\Exceptions\AppException;
 use App\Traits\WhoDidIt;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -67,6 +68,13 @@ class File extends Model
         $directory = self::directoryFor($path, $fileName, $ext);
         $storedAt  = $file->storeAs($directory, $fileName, $disk);
 
+        // storeAs() returns false when the write fails (an unreachable S3
+        // bucket is the ordinary case). Saved anyway, the row pointed at a file
+        // named "0", the upload looked successful, and the file never opened.
+        if ($storedAt === false) {
+            throw new AppException('The file could not be stored. Try again, or tell an administrator.', 500);
+        }
+
         $media = new self([
             'name'             => $file->getClientOriginalName(),
             'path'             => $storedAt,
@@ -128,8 +136,12 @@ class File extends Model
                 $image->thumbnail(new Box($dims['width'], $dims['height']))->save($tmp);
 
                 $variantPath = $directory.'/'.$baseName.'_'.$name.'.'.$extension;
-                $disk->put($variantPath, file_get_contents($tmp));
-                $paths[$name] = $variantPath;
+
+                // A size that failed to store is left out, so pathForSize()
+                // falls back to the original instead of naming a missing file.
+                if ($disk->put($variantPath, file_get_contents($tmp))) {
+                    $paths[$name] = $variantPath;
+                }
 
                 unlink($tmp);
             }

@@ -35,7 +35,7 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
   in_progress: 'In progress',
   blocked:     'Blocked',
   done:        'Done',
-  cancelled:   'Cancelled',
+  cancelled:   'Canceled',
 }
 
 export const PRIORITY_COLORS: Record<string, string> = {

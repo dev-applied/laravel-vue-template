@@ -48,7 +48,7 @@ export default defineComponent({
         ? `This will also delete ${form.submissions_count} response(s).`
         : "This cannot be undone."
 
-      if (!await this.$confirm("Delete form?", warning)) return
+      if (!await this.$confirm("Delete form?", warning, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/forms/${form.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
@@ -133,10 +133,11 @@ export default defineComponent({
         title="You cannot manage forms"
         description="Ask an administrator for access."
       />
+      <!-- For developers: fields are defined once and the renderer builds the form from them. -->
       <AppEmptyState
         v-else-if="!loading"
         icon="dynamic_form"
-        description="Define fields once and the renderer builds the form from them."
+        description="Forms will be listed here once they are set up."
         title="No forms yet"
       />
     </v-card>

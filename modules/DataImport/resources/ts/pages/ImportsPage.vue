@@ -36,7 +36,7 @@ export default defineComponent({
       return {completed: "success", failed: "error", processing: "info", uploaded: "warning"}[status] ?? "default"
     },
     async remove(row: ImportRow) {
-      if (!await this.$confirm("Delete this import and its uploaded file?", "Delete import")) return
+      if (!await this.$confirm("Delete import?", "The import and its uploaded file will be removed.", "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/imports/${row.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return

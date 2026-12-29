@@ -336,3 +336,27 @@ test('a failed send does not destroy the invitation it was replacing', function 
     expect($original->fresh()->revoked_at)->toBeNull()
         ->and(Invitation::query()->where('email', 'ada@example.com')->count())->toBe(1);
 });
+
+test('the list says which roles the user may assign', function () {
+    // The page used to show a free-text Role field to everyone. Without a roles
+    // table any value was a 422, and with one only certain roles are allowed.
+    if (! Schema::hasTable('roles')) {
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->getJson('/api/v1/invitations')
+            ->assertOk()
+            ->assertJsonPath('assignable_roles', null);
+
+        return;
+    }
+
+    DB::table('roles')->insert(['name' => 'editor', 'guard_name' => 'web', 'created_at' => now(), 'updated_at' => now()]);
+
+    // assign-any-role (granted in beforeEach): every role.
+    expect($this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/invitations')->json('assignable_roles'))
+        ->toContain('editor');
+
+    // Without it, and holding no role: nothing to assign, so no field.
+    Gate::define('assign-any-role', fn () => false);
+    expect($this->actingAs(User::factory()->create(), 'sanctum')->getJson('/api/v1/invitations')->json('assignable_roles'))
+        ->not->toContain('editor');
+});

@@ -69,6 +69,12 @@ export default defineComponent({
     await Promise.all([this.load(), this.loadTemplates()])
   },
   methods: {
+    answerTitle(status: string | null): string {
+      return this.answers.find(a => a.value === status)?.title ?? "Not answered"
+    },
+    answerColor(status: string | null): string | undefined {
+      return ({pass: "success", fail: "error"} as Record<string, string>)[status ?? ""]
+    },
     async load() {
       this.loading = true
       const response = await this.$http.get("/checklists", {
@@ -243,7 +249,20 @@ export default defineComponent({
                   v-model="item.file_id"
                   label="Photo"
                 />
+                <!-- Read-only or complete: the chosen answer as a chip. A disabled
+                     toggle drew the chosen answer in the same faded grey as the
+                     others, so nobody could tell what was answered. v-show, not
+                     v-if: the toggle carries click listeners. -->
+                <v-chip
+                  v-show="readonly || checklist.status === 'complete'"
+                  :color="answerColor(item.status)"
+                  size="small"
+                  variant="tonal"
+                >
+                  {{ answerTitle(item.status) }}
+                </v-chip>
                 <v-btn-toggle
+                  v-show="!(readonly || checklist.status === 'complete')"
                   :model-value="item.status"
                   density="compact"
                   variant="outlined"
@@ -254,7 +273,7 @@ export default defineComponent({
                     v-for="option in answers"
                     :key="option.value"
                     :value="option.value"
-                    :disabled="readonly || checklist.status === 'complete' || busy === item.id"
+                    :disabled="busy === item.id"
                     size="small"
                     @click="answer(checklist, item, option.value)"
                   >

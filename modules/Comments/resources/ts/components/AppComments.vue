@@ -18,8 +18,12 @@ export default defineComponent({
     type:        {type: String, required: true},
     recordId:    {type: [Number, String], required: true},
     mentionable: {type: Array as PropType<{id: number, name: string}[]>, default: () => []},
-    /** Set from the viewer's `see-internal-comments` ability. */
-    allowInternal: {type: Boolean, default: false},
+    /**
+     * Pass false to never offer internal notes here. The switch otherwise
+     * follows the server's `see-internal-comments` check, which this can
+     * narrow but never widen.
+     */
+    allowInternal: {type: Boolean as PropType<boolean | null>, default: null},
     /** Matches the module's `threading` option. */
     threaded:    {type: Boolean, default: false},
     title:       {type: String, default: "Comments"},
@@ -50,7 +54,7 @@ export default defineComponent({
     },
     async onDelete(comment: Comment) {
       const extra = comment.replies?.length ? " Its replies go with it." : ""
-      if (!await this.$confirm("Delete comment?", `This cannot be undone.${extra}`)) return
+      if (!await this.$confirm("Delete comment?", `This cannot be undone.${extra}`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       await this.remove(comment)
     },
@@ -94,6 +98,13 @@ export default defineComponent({
       </div>
 
       <AppEmptyState
+        v-else-if="refused"
+        icon="lock"
+        description="Ask an administrator for access."
+        title="You cannot see these comments"
+      />
+
+      <AppEmptyState
         v-else-if="loaded"
         icon="chat_bubble_outline"
         description="Start the conversation."
@@ -123,9 +134,12 @@ export default defineComponent({
         </template>
       </v-alert>
 
+      <!-- After the list loads. Before, a refused record still offered a
+           box to type into, and posting it failed. -->
       <AppCommentComposer
+        v-if="loaded"
         v-model="draft"
-        :allow-internal="allowInternal"
+        :allow-internal="canPostInternal && allowInternal !== false"
         :loading="posting"
         :mentionable="mentionable"
         :submit-label="replyTo ? 'Reply' : 'Comment'"

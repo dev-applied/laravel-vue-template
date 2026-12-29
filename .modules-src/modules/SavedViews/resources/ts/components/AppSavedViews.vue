@@ -27,6 +27,7 @@ export default defineComponent({
   data() {
     return {
       activeId: null as number | null,
+      menu:     false,
       dialog:   false,
       name:     "",
       shareIt:  false,
@@ -57,6 +58,8 @@ export default defineComponent({
       this.$emit('apply', null)
     },
     openSave() {
+      // Close the picker first: it stayed open behind the Save dialog.
+      this.menu = false
       this.name = ""
       this.shareIt = false
       this.makeDefault = false
@@ -84,7 +87,7 @@ export default defineComponent({
       await this.update(view, {is_shared: !view.isShared})
     },
     async destroy(view: SavedView) {
-      if (!await this.$confirm("Delete view?", `"${view.name}" will be removed.`)) return
+      if (!await this.$confirm("Delete view?", `"${view.name}" will be removed.`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
       if (await this.remove(view) && this.activeId === view.id) this.clear()
     },
   },
@@ -92,8 +95,14 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="app-saved-views d-flex align-center ga-2">
+  <!-- Shown once the list loads. A refused or failed read used to leave a
+       picker whose every Save returned an error. -->
+  <div
+    v-if="loaded"
+    class="app-saved-views d-flex align-center ga-2"
+  >
     <v-menu
+      v-model="menu"
       :close-on-content-click="false"
       location="bottom start"
     >

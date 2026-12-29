@@ -51,7 +51,10 @@ export default defineComponent({
         Settings
       </h1>
       <v-spacer />
+      <!-- Only when there are settings to save. A refused or empty page used
+           to offer Save beside "You cannot read the settings". -->
       <v-btn
+        v-if="!forbidden && groups.length"
         color="primary"
         :disabled="!loaded"
         :loading="saving"
@@ -84,7 +87,7 @@ export default defineComponent({
         v-if="!loading && forbidden"
         icon="lock"
         title="You cannot read the settings"
-        description="Ask an administrator to grant you access."
+        description="Ask an administrator for access."
       />
 
       <!-- For developers: register settings from a service provider with

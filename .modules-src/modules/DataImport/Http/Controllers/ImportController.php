@@ -8,6 +8,7 @@ use App\Exceptions\AppException;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Modules\DataImport\Http\Requests\RunImportRequest;
 use Modules\DataImport\Http\Requests\StoreImportRequest;
 use Modules\DataImport\Http\Resources\ImportResource;
@@ -37,16 +38,23 @@ class ImportController extends Controller
         return response()->json($imports);
     }
 
-    /** The targets this project registered, with their fields — drives the wizard. */
-    public function targets(ImportRegistry $registry): JsonResponse
+    /**
+     * The targets this user may import into, with their fields. Drives the
+     * wizard. Filtered by each target's ability, the same check store() makes:
+     * listing them all let someone pick a target and choose a file before
+     * learning they could not import into it.
+     */
+    public function targets(Request $request, ImportRegistry $registry): JsonResponse
     {
         return response()->json([
-            'targets' => collect($registry->all())->map(fn ($target) => [
-                'key'      => $target->key,
-                'label'    => $target->label,
-                'fields'   => $target->fields,
-                'required' => $target->required,
-            ])->values(),
+            'targets' => collect($registry->all())
+                ->filter(fn ($target) => $target->ability === null || $request->user()->can($target->ability))
+                ->map(fn ($target) => [
+                    'key'      => $target->key,
+                    'label'    => $target->label,
+                    'fields'   => $target->fields,
+                    'required' => $target->required,
+                ])->values(),
         ]);
     }
 
@@ -55,9 +63,7 @@ class ImportController extends Controller
     {
         $target = $registry->get($request->string('target')->toString());
 
-        if ($target->ability !== null) {
-            $this->authorize($target->ability);
-        }
+        $this->authorizeTarget($target);
 
         $file = $request->file('file');
         $path = $file->store('imports', config('filesystems.default'));
@@ -70,10 +76,10 @@ class ImportController extends Controller
         // for reasons that had nothing to do with the real cause. Found by
         // driving the wizard in a browser against a disk with no credentials.
         if ($path === false) {
-            throw new AppException(
-                'The file could not be stored. Check the '.config('filesystems.default').' disk configuration.',
-                500
-            );
+            // The disk name is for the log, not the person uploading.
+            Log::warning('imports: the uploaded file could not be stored', ['disk' => config('filesystems.default')]);
+
+            throw new AppException('The file could not be stored. Try again, or tell an administrator.', 500);
         }
 
         $import = DataImport::create([
@@ -98,6 +104,9 @@ class ImportController extends Controller
     {
         $this->ensureOwned($request, $import);
         $target = $registry->get($import->target);
+        // Owning the upload is not enough: the target's ability may have been
+        // taken away since (or the project added one after the upload).
+        $this->authorizeTarget($target);
 
         $this->assertRequiredFieldsMapped($target->required, (array) $request->input('mapping', []));
 
@@ -113,6 +122,7 @@ class ImportController extends Controller
     {
         $this->ensureOwned($request, $import);
         $target = $registry->get($import->target);
+        $this->authorizeTarget($target);
 
         $mapping = (array) $request->input('mapping', []);
 
@@ -236,5 +246,13 @@ class ImportController extends Controller
     private function ensureOwned(Request $request, DataImport $import): void
     {
         abort_unless($import->user_id === $request->user()->getKey(), 404);
+    }
+
+    /** The target's ability, when it has one. Checked at every step. */
+    private function authorizeTarget(object $target): void
+    {
+        if ($target->ability !== null) {
+            $this->authorize($target->ability);
+        }
     }
 }

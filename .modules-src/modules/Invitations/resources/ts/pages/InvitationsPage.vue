@@ -2,6 +2,7 @@
 import {defineComponent} from "vue"
 import {useMessageStore} from "@/stores/message"
 import AppEmptyState from "@/components/AppEmptyState.vue"
+import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 
@@ -12,14 +13,19 @@ interface Invitation {
 
 export default defineComponent({
   name: "InvitationsPage",
-  components: {AppEmptyState, AppTextField, AppTimeAgo},
+  components: {AppEmptyState, AppSelect, AppTextField, AppTimeAgo},
   data() {
     return {
       invitations: [] as Invitation[],
       loading: false,
-      forbidden: false,
+      // null until the first load answers, so the invite form does not flash
+      // for someone who turns out to be refused.
+      forbidden: null as boolean | null,
       sending: false,
       form: {email: "", role: ""},
+      // From GET /invitations: the roles this user may assign, or null when the
+      // project has no roles. The field shows only when there is one to pick.
+      assignableRoles: null as string[] | null,
       errors: {} as Record<string, string[]>,
     }
   },
@@ -38,6 +44,7 @@ export default defineComponent({
       if (this.$error(response.status, response.data?.message)) return
 
       this.invitations = response.data.data
+      this.assignableRoles = response.data.assignable_roles ?? null
     },
     statusColor(status: string): string {
       return {pending: "info", accepted: "success", revoked: "default", expired: "warning"}[status] ?? "default"
@@ -69,7 +76,7 @@ export default defineComponent({
       await this.load()
     },
     async revoke(invitation: Invitation) {
-      if (!await this.$confirm(`Revoke the invitation for ${invitation.email}?`, "Revoke invitation")) return
+      if (!await this.$confirm("Revoke invitation?", `The invitation for ${invitation.email} will stop working.`, "error", {buttonTrueText: "Revoke", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/invitations/${invitation.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
@@ -89,7 +96,7 @@ export default defineComponent({
     <!-- No invite form for someone who may not invite: it looked usable and
          every send failed. -->
     <v-card
-      v-if="!forbidden"
+      v-if="forbidden === false"
       class="mb-4"
     >
       <v-card-text>
@@ -101,10 +108,13 @@ export default defineComponent({
             class="flex-grow-1"
             style="min-width: 240px"
           />
-          <AppTextField
+          <AppSelect
+            v-if="assignableRoles?.length"
             v-model="form.role"
+            :items="assignableRoles"
             label="Role (optional)"
             :error-messages="errors.role"
+            clearable
             style="max-width: 200px"
           />
           <v-btn

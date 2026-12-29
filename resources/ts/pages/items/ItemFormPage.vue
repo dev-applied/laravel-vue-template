@@ -179,9 +179,14 @@ interface ItemForm {
 }
 
 // For the unsaved-changes check. Empty string and null are the same "empty":
-// the date field turns null into "" on blur without the user changing it.
+// the date field turns null into "" on blur without the user changing it. A
+// date compares by its day alone, since the field emits "YYYY-MM-DD".
 const snapshot = (form: ItemForm): string =>
-  JSON.stringify(Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === "" ? null : v])))
+  JSON.stringify(Object.fromEntries(Object.entries(form).map(([k, v]) => {
+    if (v === "") return [k, null]
+
+    return [k, k === "due_date" && typeof v === "string" ? v.slice(0, 10) : v]
+  })))
 
 const blankForm = (): ItemForm => ({
   name:        "",

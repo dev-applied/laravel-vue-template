@@ -19,6 +19,7 @@ use Modules\Exports\Models\Export;
 use Modules\Exports\Support\CsvWriter;
 use Modules\Exports\Support\ExportRegistry;
 use Modules\Exports\Support\RowWriter;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -66,7 +67,13 @@ class GenerateExport implements ShouldQueue
 
             $disk = config('filesystems.default');
             $path = 'exports/'.$this->export->id.'-'.$this->export->fileName();
-            Storage::disk($disk)->put($path, (string) file_get_contents($temp));
+
+            // With 'throw' => false (Laravel's default) a failed write returns
+            // false instead of throwing. The export was then marked completed
+            // with no file behind it, and every download answered 409.
+            if (! Storage::disk($disk)->put($path, (string) file_get_contents($temp))) {
+                throw new RuntimeException("Could not write the export file to the {$disk} disk.");
+            }
 
             $this->export->update([
                 'status'       => Export::STATUS_COMPLETED,

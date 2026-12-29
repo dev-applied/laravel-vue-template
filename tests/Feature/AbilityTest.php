@@ -34,3 +34,18 @@ test('a gate the project never defined is absent, matching the server denying it
 
     expect($abilities)->not->toHaveKey('qa-never-defined');
 });
+
+test('an ability asked for by name is answered even when no gate defines it', function () {
+    // A project that lets a super-admin through with Gate::before() defines no
+    // gate for the menu to list, so the menu hid every gated screen from them.
+    $admin = User::factory()->create();
+    Gate::before(fn (User $user) => $user->is($admin) ? true : null);
+
+    $this->actingAs($admin)
+        ->getJson('/api/v1/abilities?names[]=manage-announcements')
+        ->assertJsonPath('abilities.manage-announcements', true);
+
+    $this->actingAs(User::factory()->create())
+        ->getJson('/api/v1/abilities?names[]=manage-announcements')
+        ->assertJsonPath('abilities.manage-announcements', false);
+});

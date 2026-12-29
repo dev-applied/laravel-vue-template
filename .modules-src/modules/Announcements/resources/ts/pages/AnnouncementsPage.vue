@@ -2,6 +2,7 @@
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
+import dayjs from "@/utils/dayjs"
 import AppSelect from "@/components/fields/AppSelect.vue"
 import AnnouncementFormDialog from "@modules/Announcements/resources/ts/components/AnnouncementFormDialog.vue"
 import type {Announcement} from "@modules/Announcements/resources/ts/composables/useAnnouncements"
@@ -14,6 +15,9 @@ export default defineComponent({
       announcements: [] as Announcement[],
       loading:  false,
       saving:   false,
+      // null until the first load answers, so New and the filter do not flash
+      // for someone who turns out to be refused.
+      forbidden: null as boolean | null,
       dialog:   false,
       editing:  null as Announcement | null,
       status:   null as string | null,
@@ -36,6 +40,10 @@ export default defineComponent({
         params: {status: this.status ?? undefined},
       }).catch(e => e)
       this.loading = false
+      // A 403 means this user may not manage announcements. Say so instead of
+      // "No announcements yet" under an "unauthorized" toast.
+      this.forbidden = response.status === 403
+      if (this.forbidden) return
       if (this.$error(response.status, response.data?.message)) return
 
       this.announcements = response.data.data
@@ -63,12 +71,17 @@ export default defineComponent({
     },
     async remove(announcement: Announcement) {
       // Deleting drops every dismissal row with it — worth a confirm.
-      if (!await this.$confirm("Delete announcement?", `"${announcement.title}" will be removed for everyone.`)) return
+      if (!await this.$confirm("Delete announcement?", `"${announcement.title}" will be removed for everyone.`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/announcements/${announcement.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
 
       await this.load()
+    },
+    // The calendar date, not "in 2 days": a start three calendar days away
+    // read as "starts in 2 days", and the real date only showed on hover.
+    formatDay(date: string): string {
+      return dayjs(date).format("MMM D, YYYY")
     },
     isFuture(date: string): boolean {
       return new Date(date) > new Date()
@@ -93,6 +106,7 @@ export default defineComponent({
       </h1>
       <v-spacer />
       <v-btn
+        v-if="forbidden === false"
         color="primary"
         prepend-icon="add"
         @click="create"
@@ -101,7 +115,10 @@ export default defineComponent({
       </v-btn>
     </div>
 
-    <v-card class="mb-4">
+    <v-card
+      v-if="forbidden === false"
+      class="mb-4"
+    >
       <v-card-text>
         <AppSelect
           v-model="status"
@@ -139,10 +156,10 @@ export default defineComponent({
                    gave no hint of when it would go live. -->
               <template v-if="announcement.startsAt">
                 · {{ isFuture(announcement.startsAt) ? 'starts' : 'started' }}
-                <AppTimeAgo :value="announcement.startsAt" />
+                {{ formatDay(announcement.startsAt) }}
               </template>
               <template v-if="announcement.endsAt">
-                · ends <AppTimeAgo :value="announcement.endsAt" />
+                · ends {{ formatDay(announcement.endsAt) }}
               </template>
             </div>
           </template>
@@ -202,6 +219,12 @@ export default defineComponent({
         </v-list-item>
       </v-list>
 
+      <AppEmptyState
+        v-else-if="!loading && forbidden"
+        icon="lock"
+        title="You cannot manage announcements"
+        description="Ask an administrator for access."
+      />
       <AppEmptyState
         v-else-if="!loading"
         icon="campaign"

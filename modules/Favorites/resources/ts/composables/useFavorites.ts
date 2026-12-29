@@ -47,7 +47,17 @@ export default function useFavorites(type?: string) {
     favorites.value = favorites.value.filter((f) => f.id !== id)
   }
 
-  return {favorites, loading, loaded, fetch, forget}
+  /** Remove one entry by its id, for a record that is gone or hidden. */
+  async function removeEntry(id: number): Promise<boolean> {
+    const response = await $http.delete(`/favorites/${id}`).catch((e: any) => e)
+    if ($error(response.status, response.data?.message, response.data?.errors)) return false
+
+    forget(id)
+
+    return true
+  }
+
+  return {favorites, loading, loaded, fetch, forget, removeEntry}
 }
 
 /**

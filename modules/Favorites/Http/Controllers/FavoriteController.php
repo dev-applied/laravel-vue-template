@@ -99,6 +99,17 @@ class FavoriteController extends Controller
         return response()->json(['favorited' => false]);
     }
 
+    /** Remove one entry of the user's own list, whatever became of its record. */
+    public function forget(Request $request, Favorite $favorite): JsonResponse
+    {
+        // 404 for someone else's entry: their list is not this user's business.
+        abort_unless((string) $favorite->user_id === (string) $request->user()->getKey(), 404);
+
+        $favorite->delete();
+
+        return response()->json(['favorited' => false]);
+    }
+
     /**
      * Resolve an allow-listed type + id, or 404.
      *

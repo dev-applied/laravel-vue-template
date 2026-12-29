@@ -131,6 +131,19 @@ test('a record the user cannot view cannot be favourited', function () {
     expect(Favorite::count())->toBe(0);
 });
 
+test('a starred record the user can no longer view lists as unavailable', function () {
+    // The star was made while they could view it. The list used to keep
+    // showing its label and a star that answered 404 when clicked.
+    toggleFavorite($this->user, 'item', $this->item->id)->assertSuccessful();
+
+    app(FavoritableRegistry::class)->register('item', FavoritableItem::class, ability: 'view');
+    Gate::define('view', fn () => false);
+
+    $this->actingAs($this->user)->getJson('/api/v1/favorites')
+        ->assertOk()
+        ->assertJsonPath('data.0.record', null);
+});
+
 test('the ability is checked on unfavouriting too', function () {
     app(FavoritableRegistry::class)->register('item', FavoritableItem::class, ability: 'view');
     Gate::define('view', fn () => false);
@@ -237,4 +250,25 @@ test('deleting a user takes their favourites with them', function () {
     $this->user->delete();
 
     expect(Favorite::count())->toBe(0);
+});
+
+test('an entry whose record the user can no longer view can still be removed', function () {
+    toggleFavorite($this->user, 'item', $this->item->id)->assertSuccessful();
+    app(FavoritableRegistry::class)->register('item', FavoritableItem::class, ability: 'view');
+    Gate::define('view', fn () => false);
+
+    $id = Favorite::query()->value('id');
+
+    $this->actingAs($this->user)->deleteJson("/api/v1/favorites/{$id}")->assertOk();
+
+    expect(Favorite::count())->toBe(0);
+});
+
+test('someone else\'s entry cannot be removed by id', function () {
+    toggleFavorite($this->other, 'item', $this->item->id)->assertSuccessful();
+    $id = Favorite::query()->value('id');
+
+    $this->actingAs($this->user)->deleteJson("/api/v1/favorites/{$id}")->assertNotFound();
+
+    expect(Favorite::count())->toBe(1);
 });

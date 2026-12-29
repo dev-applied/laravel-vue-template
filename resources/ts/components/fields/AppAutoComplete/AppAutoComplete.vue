@@ -438,17 +438,68 @@ watch(
 const autocompleteRef = ref<{$el?: HTMLElement} | null>(null)
 function handleFocus(focused: boolean) {
   if (!focused || props.multiple) return
-  nextTick(() => {
-    const input = autocompleteRef.value?.$el?.querySelector("input")
-    if (input && !input.readOnly && input.value) input.select()
-  })
+  const field = textInput()
+  if (!field) return
+  // Keyboard focus: select now.
+  nextTick(() => selectAll(field.input))
+  // Mouse focus: the browser puts the caret at the click point after focus,
+  // which drops a selection made now, so typing landed inside the old name
+  // ("Demo StaAdmin"). Tab focus has no mouseup, so this one is dropped
+  // shortly after.
+  const disarm = selectOnNextMouseUp(field)
+  setTimeout(disarm, 1000)
+}
+
+// The visible text box. Not the first <input>: with a value chosen, Vuetify
+// renders a hidden one holding the id ahead of it.
+function textInput(): {root: HTMLElement, input: HTMLInputElement} | null {
+  const root = autocompleteRef.value?.$el as HTMLElement | undefined
+  const input = root?.querySelector<HTMLInputElement>("input:not([type=hidden])")
+  if (!root || !input || input.readOnly) return null
+
+  return {root, input}
+}
+
+function selectAll(input: HTMLInputElement) {
+  if (input.value) input.select()
+}
+
+// Select the name on the next mouseup inside the field, and cancel that
+// mouseup's default so the caret does not move. On the field root, so a click
+// on the field's padding, label or arrow counts too. Returns the remover.
+function selectOnNextMouseUp({root, input}: {root: HTMLElement, input: HTMLInputElement}): () => void {
+  const onMouseUp = (event: MouseEvent) => {
+    event.preventDefault()
+    selectAll(input)
+  }
+  root.addEventListener("mouseup", onMouseUp, {once: true})
+
+  return () => root.removeEventListener("mouseup", onMouseUp)
 }
 
 // Needed to reset intersection when menu closes
 function handleMenuChange(menu: boolean) {
   if (!menu) {
     isIntersecting.value = false
+    armAfterPick()
   }
+}
+
+// After a pick the field has focus again, so the next click is not a focus
+// at all and placed a caret ("DemoAdm Staff"). Treat that click like a fresh
+// one. Armed when the list closes, not when the value changes: re-picking the
+// current name changes nothing, and with the arrow keys and Enter focus is
+// still in the list at that moment. Typing or leaving the field drops it, so
+// a click inside text the user just typed still places a caret.
+function armAfterPick() {
+  if (props.multiple) return
+  nextTick(() => {
+    const field = textInput()
+    if (!field) return
+    const disarm = selectOnNextMouseUp(field)
+    field.input.addEventListener("blur", disarm, {once: true})
+    field.input.addEventListener("input", disarm, {once: true})
+  })
 }
 
 

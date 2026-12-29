@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Exports\Support;
 
+use BackedEnum;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
 use RuntimeException;
 
 /**
@@ -41,10 +45,7 @@ class CsvWriter implements RowWriter
             throw new RuntimeException('Writer is not open.');
         }
 
-        fputcsv($this->handle, array_map(
-            fn (mixed $v): string => $v === null ? '' : (is_scalar($v) ? (string) $v : json_encode($v)),
-            $row
-        ));
+        fputcsv($this->handle, array_map(fn (mixed $v): string => $this->text($v), $row));
     }
 
     public function close(): void
@@ -53,5 +54,22 @@ class CsvWriter implements RowWriter
             fclose($this->handle);
             $this->handle = null;
         }
+    }
+
+    /**
+     * One cell as spreadsheet text. A date went through json_encode(), so the
+     * cell held a quoted JSON string ("2026-12-29T00:13:50.000000Z" in literal
+     * quotes, tripled by the CSV escaping). Dates are written in the app's time
+     * zone, which is the only one the server knows.
+     */
+    private function text(mixed $v): string
+    {
+        return match (true) {
+            $v === null                     => '',
+            $v instanceof DateTimeInterface => DateTimeImmutable::createFromInterface($v)->setTimezone(new DateTimeZone(config('app.timezone')))->format('Y-m-d H:i:s'),
+            $v instanceof BackedEnum        => (string) $v->value,
+            is_scalar($v)                   => (string) $v,
+            default                         => (string) json_encode($v),
+        };
     }
 }

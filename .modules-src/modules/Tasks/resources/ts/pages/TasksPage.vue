@@ -54,11 +54,15 @@ export default defineComponent({
 
       if (task) this.newTitle = ""
     },
+    // POST /tasks/{id}/move, not an update: the server lets anyone who can
+    // see a task move it (moving cards is shared work, TaskController::move),
+    // while an update is only for its creator or assignee. The buttons sat on
+    // every task and failed with a 403 for everyone else.
     async advance(task: Task, status: string) {
-      await this.update(task, {status})
+      await this.move(task, status as Task["status"], task.position)
     },
     async destroy(task: Task) {
-      if (!await this.$confirm("Delete task?", `"${task.title}" will be removed.`)) return
+      if (!await this.$confirm("Delete task?", `"${task.title}" will be removed.`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
       await this.remove(task)
     },
     statusLabel(status: string): string {

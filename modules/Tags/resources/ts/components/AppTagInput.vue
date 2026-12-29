@@ -35,6 +35,7 @@ export default defineComponent({
       fetchPool:   pool.fetch,
       recordTags:  record.tags,
       saving:      record.saving,
+      refused:     record.refused,
       fetchRecord: record.fetch,
       syncRecord:  record.sync,
     }
@@ -66,7 +67,13 @@ export default defineComponent({
       if (this.readonly) return
 
       const ok = await this.syncRecord(names)
-      if (!ok) return
+      // A failed save puts the chips back to what is stored. The typed chip
+      // used to stay on screen and look saved.
+      if (!ok) {
+        this.model = this.recordTags.map((t: Tag) => t.name)
+
+        return
+      }
 
       // Refresh the pool so a brand-new tag becomes suggestable immediately.
       await this.fetchPool()
@@ -81,7 +88,7 @@ export default defineComponent({
     v-model="model"
     chips
     closable-chips
-    :disabled="readonly"
+    :disabled="readonly || refused"
     hide-details="auto"
     :items="suggestions"
     :label="label"

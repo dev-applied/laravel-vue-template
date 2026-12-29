@@ -22,7 +22,10 @@ class ItemResource extends JsonResource
             'description' => $this->description,
             'status'      => $this->status?->value,
             'priority'    => $this->priority,
-            'due_date'    => $this->due_date?->toIso8601String(),
+            // A plain date. As a timestamp it read as UTC midnight, which the
+            // list showed as the day before in Central time, and the edit page
+            // counted the field's own "YYYY-MM-DD" as an unsaved change.
+            'due_date' => $this->due_date?->toDateString(),
 
             // whenLoaded() lets index lists skip the join cost while detail
             // views (which eager-load) still include the owner.

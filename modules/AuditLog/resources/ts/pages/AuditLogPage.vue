@@ -13,7 +13,8 @@ export default defineComponent({
     return {
       entries: [] as AuditEntry[],
       loading: false,
-      forbidden: false,
+      // null until the first load answers, so the filter does not flash.
+      forbidden: null as boolean | null,
       filters: {event: null as string | null},
       events: [
         {title: "All events", value: null},
@@ -62,7 +63,7 @@ export default defineComponent({
       </h1>
       <v-spacer />
       <AppSelect
-        v-if="!forbidden"
+        v-if="forbidden === false"
         v-model="filters.event"
         :items="events"
         label="Event"
@@ -108,14 +109,14 @@ export default defineComponent({
         </tbody>
       </v-table>
 
-      <!-- For developers: a model records changes once it uses the Auditable
-           trait. Users are told what will appear, not how to wire it. -->
       <AppEmptyState
         v-else-if="!loading && forbidden"
         icon="lock"
         title="You cannot read the audit log"
         description="Ask an administrator for access."
       />
+      <!-- For developers: a model records changes once it uses the Auditable
+           trait. Users are told what will appear, not how to wire it. -->
       <AppEmptyState
         v-else-if="!loading"
         icon="history"
