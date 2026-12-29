@@ -33,7 +33,10 @@ class InvitationController extends Controller
             $invitations->getCollection()->map(fn (Invitation $i) => new InvitationResource($i))->collect()
         );
 
-        return response()->json($invitations);
+        return response()->json([
+            ...$invitations->toArray(),
+            'assignable_roles' => $this->assignableRoles($request),
+        ]);
     }
 
     public function store(StoreInvitationRequest $request): JsonResponse
@@ -109,5 +112,31 @@ class InvitationController extends Controller
         $invitation->update(['revoked_at' => now()]);
 
         return response()->json(['invitation' => new InvitationResource($invitation->fresh())]);
+    }
+
+    /**
+     * The roles this user may put on an invitation, by the same rules
+     * StoreInvitationRequest enforces: null when the project has no roles table
+     * (a role is then refused outright), every role for someone who passes
+     * assign-any-role, otherwise the roles they hold. The page showed a free-text
+     * Role field to everyone, and without a roles table any value was a 422.
+     *
+     * @return list<string>|null
+     */
+    private function assignableRoles(Request $request): ?array
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('roles')) {
+            return null;
+        }
+
+        if (\Illuminate\Support\Facades\Gate::allows('assign-any-role')) {
+            return DB::table('roles')->orderBy('name')->pluck('name')->all();
+        }
+
+        $user = $request->user();
+
+        return method_exists($user, 'roles')
+            ? $user->roles()->orderBy('name')->pluck('name')->all()
+            : [];
     }
 }

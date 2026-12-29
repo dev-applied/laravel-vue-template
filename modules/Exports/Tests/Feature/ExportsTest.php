@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Modules\Exports\Jobs\GenerateExport;
@@ -41,6 +42,23 @@ test('the sources endpoint lists what the project registered', function () {
 
     expect($users)->not->toBeNull('the registered source is missing from the listing')
         ->and($users['label'])->toBe('Users');
+});
+
+test('the sources endpoint lists only sources the user may export', function () {
+    // store() checks the source ability. Listing it anyway showed an Export
+    // button that answered 403.
+    app(ExportRegistry::class)->register(
+        key: 'secret-users',
+        label: 'Secret users',
+        columns: ['id' => 'ID'],
+        query: fn (array $filters) => User::query(),
+        ability: 'export-secret-users',
+    );
+    Gate::define('export-secret-users', fn () => false);
+
+    $keys = collect($this->actingAs($this->user)->getJson('/api/v1/exports/sources')->json('sources'))->pluck('key');
+
+    expect($keys)->toContain('users')->not->toContain('secret-users');
 });
 
 test('the sources route is not shadowed by the export wildcard', function () {
@@ -102,6 +120,39 @@ test('filters captured at request time narrow the exported rows', function () {
     expect(Storage::disk($export->fresh()->disk)->get($export->fresh()->path))
         ->toContain('Grace')
         ->not->toContain('Ada');
+});
+
+test('a file that could not be stored marks the export failed, not completed', function () {
+    // A disk whose writes fail the way an unreachable S3 bucket does. With
+    // 'throw' => false (the default), put() returns false rather than
+    // throwing, and the export was marked completed with nothing to download.
+    Storage::extend('failing-writes', function ($app, array $config) {
+        $adapter = new class(sys_get_temp_dir()) extends League\Flysystem\Local\LocalFilesystemAdapter
+        {
+            public function write(string $path, string $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+
+            public function writeStream(string $path, $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+        };
+
+        return new Illuminate\Filesystem\FilesystemAdapter(new League\Flysystem\Filesystem($adapter, $config), $adapter, $config);
+    });
+    config([
+        'filesystems.disks.failing' => ['driver' => 'failing-writes', 'throw' => false],
+        'filesystems.default'       => 'failing',
+    ]);
+
+    $export = Export::factory()->create(['user_id' => $this->user->id, 'source' => 'users']);
+
+    expect(fn () => (new GenerateExport($export))->handle(app(ExportRegistry::class)))
+        ->toThrow(RuntimeException::class, 'Could not write the export file');
+
+    expect($export->refresh()->status)->toBe(Export::STATUS_FAILED);
 });
 
 test('a failing source marks the export failed with the reason', function () {
@@ -226,4 +277,23 @@ test('a storage failure degrades to "not downloadable" instead of failing the re
         ->andThrow(new RuntimeException('Unable to check existence for: exports/1-items.csv'));
 
     expect($export->isDownloadable())->toBeFalse();
+});
+
+test('a date is written as plain spreadsheet text, not a quoted JSON string', function () {
+    // Pinned: a project's own app.timezone would move the expected time.
+    config(['app.timezone' => 'UTC']);
+    $path   = tempnam(sys_get_temp_dir(), 'csv');
+    $writer = new Modules\Exports\Support\CsvWriter;
+    $writer->open($path, ['Created']);
+    $writer->write([Illuminate\Support\Carbon::parse('2026-12-29 00:13:50', 'UTC')]);
+    $writer->close();
+
+    $contents = file_get_contents($path);
+    unlink($path);
+
+    // One pair of quotes is CSV's own (the value has a space). The bug wrote
+    // """2026-12-29T00:13:50.000000Z""", a JSON string escaped twice.
+    expect($contents)->toContain("\n\"2026-12-29 00:13:50\"\n")
+        ->and($contents)->not->toContain('"""')
+        ->and($contents)->not->toContain('T00:13:50');
 });

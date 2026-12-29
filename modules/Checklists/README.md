@@ -76,6 +76,19 @@ meaning anything. `manage-checklist-templates` falls closed.
 - **An optional item left pending does not block completion.** That is what
   optional means.
 
+## Who may fill in a checklist
+
+Any signed-in user may start, answer and complete a checklist on any registered
+subject. The server does not check the subject's own policy, because inspections
+are often done by people who cannot edit the record (a technician checking an
+asset they do not own).
+
+`AppChecklistPanel` takes a `readonly` prop. The host page sets it when the user
+may not change the record, and the panel then lists checklists without Start,
+Complete, evidence or answer controls. That is a display choice only. A project
+that must stop non-editors on the server should add the check to
+`ChecklistController` (for example `Gate::authorize('update', $subject)`).
+
 ## Photo evidence (`evidence=files`)
 
 An item can set `requires_evidence`, and a `pass` on it then needs a `file_id`.

@@ -22,6 +22,19 @@ test('user can login with valid credentials', function () {
         ->assertJsonStructure(['access_token', 'token_type']);
 });
 
+test('signing in records when the user last signed in', function () {
+    // The Users screen shows this as "Last seen". It was written with update()
+    // on a column outside $fillable, so it was dropped and stayed empty.
+    expect($this->user->last_login_at)->toBeNull();
+
+    $this->postJson('/api/v1/auth', [
+        'email'    => 'test@example.com',
+        'password' => 'password',
+    ])->assertOk();
+
+    expect($this->user->fresh()->last_login_at)->not->toBeNull();
+});
+
 test('user cannot login with invalid credentials', function () {
     $response = $this->postJson('/api/v1/auth', [
         'email'    => 'test@example.com',

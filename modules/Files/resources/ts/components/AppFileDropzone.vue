@@ -311,8 +311,7 @@
             Select File
           </v-btn-primary>
           <p class="m-0 description">
-            Files must be under {{ maxSize }}MB
-            {{ accept ? `and in ${acceptText} formats` : "" }}
+            Files must be under {{ maxSize }} MB{{ acceptText ? `. Accepted: ${acceptText}.` : "." }}
           </p>
         </template>
       </div>
@@ -502,7 +501,8 @@ watchEffect(async () => {
       continue
     }
     if (typeof file === 'number') {
-      const {data: {file: fileData, message, errors}, status} = await $http.get(`/files/${file}`).catch(e => e)
+      // /files/meta, the JSON route. /files/{id} streams the file itself.
+      const {data: {file: fileData, message, errors}, status} = await $http.get(`/files/meta/${file}`).catch(e => e)
       if ($error(status, message, errors, false)) {
         setErrors(message)
         return
@@ -742,7 +742,10 @@ const clearErrors = function () {
   // same shape the rgba() calls below already expect.
   --v3-dropzone--primary: var(--v-theme-primary);
   --v3-dropzone--border: var(--v-border-color);
-  --v3-dropzone--description: var(--v-theme-on-surface-variant);
+  /* on-surface, not on-surface-variant: the variant is the text color FOR a
+     surface-variant background, near white in the light theme, so the hint
+     drew at rgb(238,238,238) on white. */
+  --v3-dropzone--description: var(--v-theme-on-surface);
   --v3-dropzone--overlay: var(--v-theme-on-surface);
   --v3-dropzone--overlay-opacity: 0.3;
   --v3-dropzone--error: var(--v-theme-error);
@@ -754,7 +757,7 @@ const clearErrors = function () {
   // The placeholder artwork uses fill="currentColor" so it tracks the theme
   // rather than staying a fixed grey against a dark surface.
   > svg {
-    color: rgba(var(--v3-dropzone--description));
+    color: rgba(var(--v3-dropzone--description), var(--v-medium-emphasis-opacity));
   }
 
   &__wrapper {
@@ -819,7 +822,7 @@ const clearErrors = function () {
 
 .description {
   font-size: 12px;
-  color: rgba(var(--v3-dropzone--description));
+  color: rgba(var(--v3-dropzone--description), var(--v-medium-emphasis-opacity));
 }
 
 .titles {

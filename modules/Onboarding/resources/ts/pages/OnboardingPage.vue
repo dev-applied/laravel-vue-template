@@ -77,14 +77,15 @@ export default defineComponent({
     <!--
       Steps are registry-driven, so an install that has registered none — every
       project on day one — otherwise gets a progress bar reading "0 of 0 done"
-      above an empty list, with no indication that registering is the missing
-      step.
+      above an empty list. For developers: register steps from a service
+      provider with OnboardingRegistry::register(). Users only see that there
+      is nothing to set up.
     -->
     <AppEmptyState
       v-if="!state.steps.length"
       icon="checklist"
-      title="No onboarding steps registered yet"
-      description="Register them from a service provider with OnboardingRegistry::register()."
+      title="Nothing to set up"
+      description="There are no setup steps for your account."
     />
 
     <v-list

@@ -13,6 +13,8 @@ export default defineComponent({
     return {
       entries: [] as AuditEntry[],
       loading: false,
+      // null until the first load answers, so the filter does not flash.
+      forbidden: null as boolean | null,
       filters: {event: null as string | null},
       events: [
         {title: "All events", value: null},
@@ -33,6 +35,10 @@ export default defineComponent({
         .get("/audit-logs", {params: {event: this.filters.event ?? undefined}})
         .catch(e => e)
       this.loading = false
+      // A 403 means this user may not see the page. Say so instead of
+      // showing "nothing here yet" under an "unauthorized" toast.
+      this.forbidden = response.status === 403
+      if (this.forbidden) return
       if (this.$error(response.status, response.data?.message)) return
 
       this.entries = response.data.data
@@ -57,6 +63,7 @@ export default defineComponent({
       </h1>
       <v-spacer />
       <AppSelect
+        v-if="forbidden === false"
         v-model="filters.event"
         :items="events"
         label="Event"
@@ -103,10 +110,18 @@ export default defineComponent({
       </v-table>
 
       <AppEmptyState
+        v-else-if="!loading && forbidden"
+        icon="lock"
+        title="You cannot read the audit log"
+        description="Ask an administrator for access."
+      />
+      <!-- For developers: a model records changes once it uses the Auditable
+           trait. Users are told what will appear, not how to wire it. -->
+      <AppEmptyState
         v-else-if="!loading"
         icon="history"
         title="Nothing recorded yet"
-        description="Add the Auditable trait to a model to start recording changes."
+        description="Changes people make to records will show up here."
       />
     </v-card>
   </v-container>

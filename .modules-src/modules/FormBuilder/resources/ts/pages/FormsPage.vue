@@ -16,6 +16,7 @@ export default defineComponent({
     return {
       forms: [] as FormRow[],
       loading: false,
+      forbidden: false,
     }
   },
   async created() {
@@ -26,6 +27,10 @@ export default defineComponent({
       this.loading = true
       const response = await this.$http.get("/forms").catch(e => e)
       this.loading = false
+      // A 403 means this user may not see the page. Say so instead of
+      // showing "nothing here yet" under an "unauthorized" toast.
+      this.forbidden = response.status === 403
+      if (this.forbidden) return
       if (this.$error(response.status, response.data?.message)) return
 
       this.forms = response.data.data
@@ -43,7 +48,7 @@ export default defineComponent({
         ? `This will also delete ${form.submissions_count} response(s).`
         : "This cannot be undone."
 
-      if (!await this.$confirm("Delete form?", warning)) return
+      if (!await this.$confirm("Delete form?", warning, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/forms/${form.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
@@ -123,9 +128,16 @@ export default defineComponent({
       </v-list>
 
       <AppEmptyState
+        v-else-if="!loading && forbidden"
+        icon="lock"
+        title="You cannot manage forms"
+        description="Ask an administrator for access."
+      />
+      <!-- For developers: fields are defined once and the renderer builds the form from them. -->
+      <AppEmptyState
         v-else-if="!loading"
         icon="dynamic_form"
-        description="Define fields once and the renderer builds the form from them."
+        description="Forms will be listed here once they are set up."
         title="No forms yet"
       />
     </v-card>

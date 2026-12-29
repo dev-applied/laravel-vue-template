@@ -18,6 +18,13 @@ class FavoriteResource extends JsonResource
     {
         $target = $this->whenLoaded('favoritable');
 
+        // A record the user can no longer view reads as unavailable, like a
+        // deleted one: the list leaked its label and offered a star that
+        // answered 404 when clicked. Same ability the toggle checks.
+        if (is_object($target) && ! $this->viewable($request, $target)) {
+            $target = null;
+        }
+
         return [
             'id' => $this->id,
             // The registry alias, never the class name. Leaking
@@ -37,6 +44,16 @@ class FavoriteResource extends JsonResource
                 ]
             ),
         ];
+    }
+
+    /** Whether the signed-in user passes the type's registered ability, if any. */
+    protected function viewable(Request $request, object $target): bool
+    {
+        $registry = app(FavoritableRegistry::class);
+        $alias    = $registry->aliasForType($this->favoritable_type);
+        $ability  = $alias !== null && $registry->has($alias) ? $registry->get($alias)['ability'] : null;
+
+        return $ability === null || $request->user()?->can($ability, $target) === true;
     }
 
     /**

@@ -16,11 +16,16 @@ const lightTheme: ThemeDefinition = {
     application: "#EFEFEF",
 
     // STANDARD COLORS
+    // Each passes WCAG AA (4.5:1) as text on white, as text on Vuetify's tonal
+    // tint, and as a fill under white text. The previous values (#f55a4e,
+    // #00d3ee, #5cb860, #ffa21a) measured 3.3, 1.8, 2.5 and 2.0 on white, so
+    // field errors, status chips, info notes and the delete button were hard
+    // to read. A project restyling these should keep the same contrast.
     accent: "#82B1FF",
-    error: "#f55a4e",
-    info: "#00d3ee",
-    success: "#5cb860",
-    warning: "#ffa21a",
+    error: "#C62828",
+    info: "#0369A1",
+    success: "#1B7A2E",
+    warning: "#A04A06",
   },
   variables: {}
 }

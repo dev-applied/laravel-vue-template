@@ -142,13 +142,15 @@ export default defineComponent({
             variant="tonal"
             class="mb-4"
           >
+            <!-- For developers: a project decides what may be imported, because an
+                 import writes to the database. Register a target with
+                 ImportRegistry::register() from AppServiceProvider::boot() (see the
+                 DataImport README). -->
             <div class="font-weight-medium">
-              No import targets are registered
+              Nothing can be imported yet
             </div>
             <div class="text-body-medium">
-              A project decides what may be imported, because an import writes to the
-              database. Register one with <code>ImportRegistry::register()</code> from
-              <code>AppServiceProvider::boot()</code> — see the DataImport README.
+              Imports are not set up for this app yet.
             </div>
           </v-alert>
           <AppSelect

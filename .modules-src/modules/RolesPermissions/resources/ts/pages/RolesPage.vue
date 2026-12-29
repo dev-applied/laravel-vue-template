@@ -100,7 +100,7 @@ export default defineComponent({
       await this.load()
     },
     async remove(role: Role) {
-      if (!await this.$confirm(`Delete the ${role.name} role?`, "Delete role")) return
+      if (!await this.$confirm("Delete role?", `The ${role.name} role will be removed.`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/roles/${role.id}`).catch(e => e)
       // 409 means the role is still assigned; the API message says so.
@@ -158,13 +158,20 @@ export default defineComponent({
                 aria-label="Edit role"
                 @click="open(role)"
               />
-              <v-btn
-                icon="delete"
-                size="small"
-                variant="text"
-                aria-label="Delete role"
-                @click="remove(role)"
-              />
+              <!-- An assigned role cannot be deleted (the server answers 409).
+                   The button used to ask "Delete the role?" and then fail.
+                   The span carries the reason: a disabled button gets no
+                   hover, so its own title would never show. -->
+              <span :title="role.usersCount ? 'Assigned to users. Reassign them before deleting this role.' : undefined">
+                <v-btn
+                  :aria-label="role.usersCount ? `Delete the ${role.name} role (assigned to users, reassign them first)` : `Delete the ${role.name} role`"
+                  :disabled="(role.usersCount ?? 0) > 0"
+                  icon="delete"
+                  size="small"
+                  variant="text"
+                  @click="remove(role)"
+                />
+              </span>
             </td>
           </tr>
         </tbody>
@@ -234,11 +241,13 @@ export default defineComponent({
             </div>
           </div>
 
+          <!-- For developers: permissions come from the application's seeder, not this screen. -->
+
           <AppEmptyState
             v-if="!permissions.length"
             icon="lock"
-            title="No permissions defined"
-            description="Permissions come from your application's seeder, not this screen."
+            title="No permissions yet"
+            description="The app adds them. They cannot be created here."
           />
         </v-card-text>
         <v-divider />

@@ -31,6 +31,15 @@ test('index returns paginated items', function () {
         ->assertJsonPath('total', 15);
 });
 
+test('a due date comes back as a plain date, not a UTC midnight timestamp', function () {
+    // As "2027-01-19T00:00:00+00:00" the list showed Jan 18 in Central time.
+    Item::factory()->create(['due_date' => '2027-01-19']);
+
+    $this->getJson('/api/v1/items', $this->auth)
+        ->assertOk()
+        ->assertJsonPath('data.0.due_date', '2027-01-19');
+});
+
 test('index filters by status', function () {
     Item::factory()->active()->count(3)->create();
     Item::factory()->archived()->count(2)->create();
@@ -107,4 +116,12 @@ test('each item says what the signed-in user may do with it', function () {
 
     expect($rows[$mine->id]['can']['update'])->toBeTrue()
         ->and($rows[$theirs->id]['can']['update'])->toBeFalse();
+});
+
+test('a missing record answers in plain words, without the model class', function () {
+    // Laravel's own message was "No query results for model [App\Models\Item] 999999",
+    // shown to users as a toast.
+    $this->getJson('/api/v1/items/999999', $this->auth)
+        ->assertNotFound()
+        ->assertExactJson(['message' => 'That record could not be found.']);
 });

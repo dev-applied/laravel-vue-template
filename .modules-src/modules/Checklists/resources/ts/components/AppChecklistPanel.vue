@@ -41,6 +41,11 @@ export default defineComponent({
   props: {
     subjectType: {type: String, required: true},
     subjectId: {type: [Number, String] as PropType<number | string>, required: true},
+    // The host page sets this when the user may not change the record (the
+    // item page does for someone else's item). The panel then lists checklists
+    // without Start, Complete, evidence or answer controls. The server does not
+    // check this itself; see the module README.
+    readonly: {type: Boolean, default: false},
   },
   data() {
     return {
@@ -64,6 +69,12 @@ export default defineComponent({
     await Promise.all([this.load(), this.loadTemplates()])
   },
   methods: {
+    answerTitle(status: string | null): string {
+      return this.answers.find(a => a.value === status)?.title ?? "Not answered"
+    },
+    answerColor(status: string | null): string | undefined {
+      return ({pass: "success", fail: "error"} as Record<string, string>)[status ?? ""]
+    },
     async load() {
       this.loading = true
       const response = await this.$http.get("/checklists", {
@@ -133,24 +144,26 @@ export default defineComponent({
     <v-card-title class="d-flex align-center flex-wrap ga-2">
       <span class="text-title-large">Checklists</span>
       <v-spacer />
-      <v-select
-        v-model="selectedTemplate"
-        :items="templates"
-        item-title="name"
-        item-value="id"
-        density="compact"
-        hide-details
-        placeholder="Start a checklist…"
-        style="max-width: 260px"
-        aria-label="Choose a checklist template"
-      />
-      <v-btn
-        color="primary"
-        :disabled="!selectedTemplate"
-        @click="start"
-      >
-        Start
-      </v-btn>
+      <template v-if="!readonly">
+        <v-select
+          v-model="selectedTemplate"
+          :items="templates"
+          item-title="name"
+          item-value="id"
+          density="compact"
+          hide-details
+          placeholder="Start a checklist…"
+          style="max-width: 260px"
+          aria-label="Choose a checklist template"
+        />
+        <v-btn
+          color="primary"
+          :disabled="!selectedTemplate"
+          @click="start"
+        >
+          Start
+        </v-btn>
+      </template>
     </v-card-title>
 
     <v-divider />
@@ -179,7 +192,7 @@ export default defineComponent({
           </v-chip>
           <v-spacer />
           <v-btn
-            v-if="checklist.status !== 'complete'"
+            v-if="checklist.status !== 'complete' && !readonly"
             color="success"
             variant="tonal"
             size="small"
@@ -232,11 +245,24 @@ export default defineComponent({
               <div class="d-flex align-center ga-2">
                 <component
                   :is="evidence"
-                  v-if="evidence && item.requires_evidence && checklist.status !== 'complete'"
+                  v-if="evidence && item.requires_evidence && checklist.status !== 'complete' && !readonly"
                   v-model="item.file_id"
                   label="Photo"
                 />
+                <!-- Read-only or complete: the chosen answer as a chip. A disabled
+                     toggle drew the chosen answer in the same faded grey as the
+                     others, so nobody could tell what was answered. v-show, not
+                     v-if: the toggle carries click listeners. -->
+                <v-chip
+                  v-show="readonly || checklist.status === 'complete'"
+                  :color="answerColor(item.status)"
+                  size="small"
+                  variant="tonal"
+                >
+                  {{ answerTitle(item.status) }}
+                </v-chip>
                 <v-btn-toggle
+                  v-show="!(readonly || checklist.status === 'complete')"
                   :model-value="item.status"
                   density="compact"
                   variant="outlined"
@@ -247,7 +273,7 @@ export default defineComponent({
                     v-for="option in answers"
                     :key="option.value"
                     :value="option.value"
-                    :disabled="checklist.status === 'complete' || busy === item.id"
+                    :disabled="busy === item.id"
                     size="small"
                     @click="answer(checklist, item, option.value)"
                   >

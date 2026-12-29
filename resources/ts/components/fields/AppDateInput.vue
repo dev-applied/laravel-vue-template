@@ -1,8 +1,12 @@
 <template>
-  <!-- persistent-placeholder keeps the label floated above the field. The mask
-       below is not lazy, so the input always shows __/__/____ even while the
-       model is empty, and a label resting inside the field was drawn on top of
-       it. Vuetify floats the label the same way for its own type="date". -->
+  <!-- persistent-placeholder keeps the label floated above the field with
+       "mm/dd/yyyy" inside it, the way Vuetify draws its own type="date". The
+       mask is lazy: it formats while the user types and adds nothing to an
+       empty field. A non-lazy mask always wrote __/__/____ into the input, so a
+       resting label was drawn over it, an empty field showed __/__/____ or
+       mm/dd/yyyy depending on whether it had been touched, and Vue and the mask
+       kept overwriting each other ("Element value was changed outside of
+       mask"). -->
   <v-text-field
     ref="dateInput"
     :counter="false"
@@ -35,6 +39,7 @@
 </template>
 
 <script lang="ts">
+import {calendarDateToLocal} from "@/utils/calendarDate"
 import {IMask} from 'vue-imask'
 import type {PropType} from "vue"
 
@@ -79,9 +84,9 @@ export default {
     },
     datePickerModel: {
       get() {
-        const iso = this.toIsoString(this.maskedDate)
-
-        return iso ? new Date(iso) : null
+        // Local midnight of that day. new Date(iso) is midnight UTC, so the
+        // calendar highlighted the day before in any zone behind UTC.
+        return calendarDateToLocal(this.toIsoString(this.maskedDate))
       },
       set(value: Date | null) {
         if (!value) {
@@ -225,9 +230,9 @@ export default {
     validateDate() {
       this.dateError = ''
 
-      // The mask is not lazy, so an erased field still holds __/__/____. No
-      // digit means empty, not invalid: an optional date erased with Backspace
-      // used to show "Invalid date" on a blank field.
+      // No digit means empty, not invalid: an optional date erased with
+      // Backspace used to show "Invalid date" on a blank field. (A leftover "/"
+      // or "_" from the mask is not a date either.)
       if (!this.maskedDate || !/\d/.test(this.maskedDate)) {
         this.$emit('update:modelValue', '')
 
@@ -280,7 +285,7 @@ export default {
 
       this.mask = IMask(input, {
         mask: 'MM/DD/YYYY',
-        lazy: false,
+        lazy: true,
         overwrite: false,
         blocks: {
           MM: {
@@ -309,8 +314,8 @@ export default {
         this.isUpdatingFromMask = true
         this.maskedDate = this.mask.value
         this.isUpdatingFromMask = false
-        // Erased back to __/__/____: drop an "Invalid date" from the last blur
-        // now, not when the field next loses focus.
+        // Erased: drop an "Invalid date" from the last blur now, not when the
+        // field next loses focus.
         if (!/\d/.test(this.mask.value)) {
           this.dateError = ''
         }

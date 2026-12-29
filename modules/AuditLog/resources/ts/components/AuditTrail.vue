@@ -33,6 +33,9 @@ const props = withDefaults(defineProps<{
 const {$http, $error} = useHttp()
 const entries = ref<AuditEntry[]>([])
 const loading = ref(false)
+// A 403 means this user may not see the history (viewAuditLog). It used to
+// read "No recorded changes.", which is false: the changes exist.
+const forbidden = ref(false)
 
 async function load() {
   loading.value = true
@@ -44,6 +47,9 @@ async function load() {
     },
   }).catch((e: any) => e)
   loading.value = false
+
+  forbidden.value = response.status === 403
+  if (forbidden.value) return
 
   if ($error(response.status, response.data?.message, response.data?.errors, false)) return
 
@@ -115,6 +121,12 @@ watch(() => [props.subjectType, props.subjectId], load)
       </v-timeline-item>
     </v-timeline>
 
+    <v-card-text
+      v-else-if="!loading && forbidden"
+      class="text-medium-emphasis"
+    >
+      You cannot see this record's history.
+    </v-card-text>
     <v-card-text
       v-else-if="!loading"
       class="text-medium-emphasis"

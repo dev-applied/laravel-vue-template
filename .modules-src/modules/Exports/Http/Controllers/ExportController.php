@@ -36,11 +36,17 @@ class ExportController extends Controller
         return response()->json($exports);
     }
 
-    /** The sources this project registered — drives the export menu. */
+    /**
+     * The sources this user may export. Drives the export menu and decides
+     * whether AppExportButton shows. Filtered by the same check store() makes,
+     * so a button is never offered for a listing that will answer 403.
+     */
     public function sources(ExportRegistry $registry): JsonResponse
     {
         return response()->json([
             'sources' => collect($registry->all())
+                ->filter(fn ($source) => $source->ability === null
+                    || request()->user()->can($source->ability, $source->resolveQuery([])->getModel()))
                 ->map(fn ($source) => ['key' => $source->key, 'label' => $source->label])
                 ->values(),
         ]);

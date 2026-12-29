@@ -47,6 +47,12 @@ export default function useComments(type: string, id: number | string) {
   const comments = shallowRef<Comment[]>([])
   const loading  = ref(false)
   const loaded   = ref(false)
+  // From the server's `see-internal-comments` check, so the switch matches
+  // what a post will be allowed to do.
+  const canPostInternal = ref(false)
+  // The record's ability refused this user. The card says so instead of
+  // sitting empty under a "Record not found." toast.
+  const refused = ref(false)
 
   const base = `/comments/${type}/${id}`
 
@@ -60,9 +66,11 @@ export default function useComments(type: string, id: number | string) {
     const response = await $http.get(base).catch((e: any) => e)
 
     loading.value = false
-    if ($error(response.status, response.data?.message, response.data?.errors)) return
+    refused.value = response.status === 403 || response.status === 404
+    if ($error(response.status, response.data?.message, response.data?.errors, !refused.value)) return
 
     comments.value = response.data.comments
+    canPostInternal.value = response.data.canPostInternal === true
     loaded.value = true
   }
 
@@ -100,5 +108,5 @@ export default function useComments(type: string, id: number | string) {
     return true
   }
 
-  return {comments, count, loading, loaded, fetch, post, edit, remove}
+  return {comments, count, loading, loaded, canPostInternal, refused, fetch, post, edit, remove}
 }

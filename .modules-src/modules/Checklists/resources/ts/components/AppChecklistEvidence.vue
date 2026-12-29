@@ -49,14 +49,18 @@ export default defineComponent({
       :label="label"
       :disabled="disabled"
       accept="image/*"
-      @uploaded="$emit('update:modelValue', $event?.id ?? null)"
+      :model-value="modelValue"
+      @update:model-value="$emit('update:modelValue', $event ?? null)"
     />
+    <!-- For developers: photo evidence needs the Files module. Install it,
+         or choose the evidence=none variant of Checklists. The uploader is
+         bound with v-model: it never emitted the "uploaded" event this used
+         to listen for, so a photo never reached the checklist. -->
     <p
       v-else
       class="text-body-small text-medium-emphasis mb-0"
     >
-      Photo evidence needs the Files module. Install it, or choose the
-      <code>evidence=none</code> variant of Checklists.
+      Photo upload is not available.
     </p>
   </div>
 </template>

@@ -17,7 +17,7 @@
     </v-btn>
     <span
       v-if="props.extraInfo"
-      class="ml-3 align-center mt-2 text-red"
+      class="ml-3 align-center mt-2 text-medium-emphasis"
     >
       {{ props.extraInfo }}
     </span>
@@ -141,7 +141,9 @@ const removeFile = () => {
 }
 
 const getFile = async (id: number) => {
-  const {data: {file, message, errors}, status} = await $http.get(`/files/view/${id}`, {}).catch(e => e)
+  // /files/meta, the JSON route. /files/view returns the file's bytes or a
+  // redirect to them, so `data.file` was always undefined here.
+  const {data: {file, message, errors}, status} = await $http.get(`/files/meta/${id}`).catch(e => e)
   if ($error(status, message, errors)) {
     return
   }
@@ -179,7 +181,9 @@ onChange(async (files) => {
   loading.value = true
   const {data: {file, message, errors}, status} = await $http.post<{
     file: App.Models.File
-  }>('/files/upload', formData, {
+  // POST /files is the upload route (Routes/api.php, and what useFileUpload
+  // uses). '/files/upload' has no route, so every upload here failed.
+  }>('/files', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }

@@ -259,3 +259,35 @@ test('no quota is configured by default', function () {
         ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('big.bin', 15000)])
         ->assertOk();
 });
+
+test('an upload the disk failed to store is refused, not saved as a file named "0"', function () {
+    // A disk whose writes fail the way an unreachable S3 bucket does. With
+    // 'throw' => false, storeAs() returns false instead of throwing.
+    Storage::extend('failing-writes', function ($app, array $config) {
+        $adapter = new class(sys_get_temp_dir()) extends League\Flysystem\Local\LocalFilesystemAdapter
+        {
+            public function write(string $path, string $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+
+            public function writeStream(string $path, $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+        };
+
+        return new Illuminate\Filesystem\FilesystemAdapter(new League\Flysystem\Filesystem($adapter, $config), $adapter, $config);
+    });
+    config([
+        'filesystems.disks.failing' => ['driver' => 'failing-writes', 'throw' => false],
+        'filesystems.default'       => 'failing',
+    ]);
+
+    $this->actingAs(User::factory()->create())
+        ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('contract.pdf', 10, 'application/pdf')])
+        ->assertStatus(500)
+        ->assertJsonPath('message', 'The file could not be stored. Try again, or tell an administrator.');
+
+    expect(File::count())->toBe(0);
+});

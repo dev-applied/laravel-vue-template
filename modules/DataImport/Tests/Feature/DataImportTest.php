@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Modules\DataImport\Jobs\ProcessImport;
@@ -50,6 +51,46 @@ test('the targets endpoint describes what a project registered', function () {
         // one of its own in AppServiceProvider — asserting `targets.0` made
         // this test fail for a reason that has nothing to do with the endpoint.
         ->assertJsonFragment(['key' => 'people', 'required' => ['first_name', 'email']]);
+});
+
+test('the targets endpoint lists only targets the user may import into', function () {
+    // store() checks the target's ability. Listing every target let someone
+    // pick one and choose a file before being refused.
+    app(ImportRegistry::class)->register(
+        key: 'secrets',
+        label: 'Secrets',
+        fields: ['name' => 'Name'],
+        rules: ['name' => 'required'],
+        handler: fn (array $row) => null,
+        ability: 'import-secrets',
+    );
+    Gate::define('import-secrets', fn () => false);
+
+    $keys = collect($this->actingAs($this->user)->getJson('/api/v1/imports/targets')->json('targets'))->pluck('key');
+
+    expect($keys)->toContain('people')->not->toContain('secrets');
+});
+
+test('a dry run and a run re-check the target ability, not only ownership', function () {
+    // The ability can be taken away after the upload. Owning the upload used
+    // to be enough to keep going.
+    $import = uploadAndGet($this, "First name,Email\nAda,ada@example.com\n");
+
+    app(ImportRegistry::class)->register(
+        key: 'people',
+        label: 'People',
+        fields: ['first_name' => 'First name', 'email' => 'Email'],
+        rules: ['first_name' => 'required|string|max:50', 'email' => 'required|email'],
+        handler: fn (array $row) => null,
+        required: ['first_name', 'email'],
+        ability: 'import-people',
+    );
+    Gate::define('import-people', fn () => false);
+
+    $mapping = ['mapping' => ['first_name' => 'First name', 'email' => 'Email']];
+
+    $this->actingAs($this->user)->postJson("/api/v1/imports/{$import->id}/dry-run", $mapping)->assertForbidden();
+    $this->actingAs($this->user)->postJson("/api/v1/imports/{$import->id}/run", $mapping)->assertForbidden();
 });
 
 test('the targets route is not shadowed by the import wildcard', function () {

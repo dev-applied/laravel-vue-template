@@ -63,7 +63,6 @@ comments on records a person owns and refuse the rest.
   type="order"
   :record-id="order.id"
   :mentionable="teammates"
-  :allow-internal="$auth.hasPermission('see-internal-comments')"
   threaded
 />
 ```
@@ -73,6 +72,11 @@ comments on records a person owns and refuse the rest.
 ```php
 Gate::define('see-internal-comments', fn ($user) => $user->isStaff());
 ```
+
+The same gate decides who may write one. The comment list returns it as
+`canPostInternal`, and the composer shows its "Internal note" switch only
+when that is true. Pass `:allow-internal="false"` to hide the switch on a
+screen where internal notes make no sense.
 
 Undefined means nobody — internal notes stay invisible until a project
 deliberately opens the door.
@@ -132,11 +136,12 @@ it is worse than one that says it changed.
 ## Frontend
 
 - `AppComments` — registered globally. Props: `type`, `recordId`,
-  `mentionable`, `allowInternal`, `threaded`, `title`.
+  `mentionable`, `allowInternal` (false hides the internal-note switch; it
+  cannot show it to someone the gate refuses), `threaded`, `title`.
 - `AppCommentComposer` — textarea with the `@` picker. Emits
   `submit({body, isInternal})`.
 - `AppCommentItem` — one comment and its replies. Uses `v-show` for the edit
   state so switching does not drop focus mid-edit.
 - `useComments(type, id)` — `comments`, `count`, `loading`, `loaded`,
-  `fetch()`, `post(body, opts)`, `edit(comment, body)`, `remove(comment)`.
+  `canPostInternal`, `refused`, `fetch()`, `post(body, opts)`, `edit(comment, body)`, `remove(comment)`.
 - `mentionToken(user)` / `toPlainText(body)` — the token helpers.

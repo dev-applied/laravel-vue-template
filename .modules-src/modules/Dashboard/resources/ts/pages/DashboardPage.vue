@@ -82,9 +82,10 @@
         type="info"
         variant="tonal"
       >
-        No dashboard widgets are registered yet. Register them from a service
-        provider with <code>DashboardRegistry::stat()</code>,
-        <code>::queue()</code> or <code>::activity()</code>.
+        <!-- For developers: register widgets from a service provider with
+             DashboardRegistry::stat(), ::queue() or ::activity(). Users only
+             see that nothing is here yet. -->
+        Nothing to show here yet.
       </v-alert>
     </template>
   </v-container>

@@ -33,12 +33,19 @@ export default defineComponent({
 </script>
 
 <template>
+  <!-- A failed tag list used to look like a filter with no tags in it.
+       Refused, there is no filter at all: "could not be loaded" read as
+       something broken. -->
   <v-select
+    v-if="!refused"
     chips
     clearable
+    :disabled="failed"
     hide-details="auto"
+    :hint="failed ? 'Tags could not be loaded.' : undefined"
     :items="itemsFor()"
     :label="label"
+    :persistent-hint="failed"
     :loading="loading"
     :model-value="modelValue"
     multiple

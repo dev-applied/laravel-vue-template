@@ -54,11 +54,15 @@ export default defineComponent({
 
       if (task) this.newTitle = ""
     },
+    // POST /tasks/{id}/move, not an update: the server lets anyone who can
+    // see a task move it (moving cards is shared work, TaskController::move),
+    // while an update is only for its creator or assignee. The buttons sat on
+    // every task and failed with a 403 for everyone else.
     async advance(task: Task, status: string) {
-      await this.update(task, {status})
+      await this.move(task, status as Task["status"], task.position)
     },
     async destroy(task: Task) {
-      if (!await this.$confirm("Delete task?", `"${task.title}" will be removed.`)) return
+      if (!await this.$confirm("Delete task?", `"${task.title}" will be removed.`, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
       await this.remove(task)
     },
     statusLabel(status: string): string {
@@ -91,6 +95,8 @@ export default defineComponent({
       </v-btn>
     </div>
 
+    <!-- Search and Status keep a minimum width and wrap instead of shrinking:
+         at phone width the search box was squeezed to "Se...". -->
     <v-card class="mb-4">
       <v-card-text class="d-flex ga-3 flex-wrap align-center">
         <AppTextField
@@ -100,7 +106,7 @@ export default defineComponent({
           hide-details
           label="Search"
           name="search"
-          style="max-width: 240px"
+          style="flex: 1 1 200px; min-width: 200px; max-width: 240px"
           @update:model-value="load"
         />
         <AppSelect
@@ -109,7 +115,7 @@ export default defineComponent({
           hide-details
           :items="statuses"
           label="Status"
-          style="max-width: 200px"
+          style="flex: 1 1 160px; min-width: 160px; max-width: 200px"
           @update:model-value="load"
         />
         <v-switch
@@ -232,7 +238,7 @@ export default defineComponent({
       <AppEmptyState
         v-else-if="loaded"
         icon="check_circle_outline"
-        description="Add one above, or attach tasks to a record with the HasTasks trait."
+        description="Add one above."
         title="No tasks"
       />
     </v-card>

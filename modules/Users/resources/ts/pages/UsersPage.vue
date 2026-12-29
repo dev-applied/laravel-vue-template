@@ -6,6 +6,7 @@
       </h1>
       <v-spacer />
       <v-btn
+        v-if="forbidden === false"
         color="primary"
         prepend-icon="person_add"
         @click="add"
@@ -14,132 +15,144 @@
       </v-btn>
     </div>
 
-    <v-card class="mb-4">
-      <v-card-text class="d-flex ga-3 flex-wrap align-center">
-        <v-text-field
-          v-model="filters.search"
-          clearable
-          density="comfortable"
-          hide-details
-          label="Search name or email"
-          max-width="320"
-          prepend-inner-icon="search"
-        />
-        <v-select
-          v-model="filters.status"
-          density="comfortable"
-          hide-details
-          :items="statuses"
-          label="Status"
-          max-width="200"
-        />
-      </v-card-text>
-    </v-card>
+    <!-- Someone without manage-users who opens /users directly sees a no-access
+         state instead of New User, the filters, and a table showing the raw
+         "This action is unauthorized." -->
+    <AppEmptyState
+      v-if="forbidden"
+      icon="lock"
+      title="You cannot manage users"
+      description="Ask an administrator for access."
+    />
 
-    <app-pagination-table
-      ref="table"
-      endpoint="manage/users"
-      :filters="filters"
-      :headers="headers"
-      :items-per-page="25"
-      striped-rows
-    >
-      <template #[`item.name`]="{ item }">
-        <div class="d-flex align-center ga-3">
-          <v-avatar
-            :color="item.isActive ? 'primary' : 'surface-variant'"
-            size="32"
-            variant="tonal"
-          >
-            <v-icon
-              :icon="item.isActive ? 'person' : 'person_off'"
-              size="18"
-            />
-          </v-avatar>
-          <div>
-            <div>{{ item.name }}</div>
-            <div class="text-body-small text-medium-emphasis">
-              {{ item.email }}
+    <template v-if="forbidden === false">
+      <v-card class="mb-4">
+        <v-card-text class="d-flex ga-3 flex-wrap align-center">
+          <v-text-field
+            v-model="filters.search"
+            clearable
+            density="comfortable"
+            hide-details
+            label="Search name or email"
+            max-width="320"
+            prepend-inner-icon="search"
+          />
+          <v-select
+            v-model="filters.status"
+            density="comfortable"
+            hide-details
+            :items="statuses"
+            label="Status"
+            max-width="200"
+          />
+        </v-card-text>
+      </v-card>
+
+      <app-pagination-table
+        ref="table"
+        endpoint="manage/users"
+        :filters="filters"
+        :headers="headers"
+        :items-per-page="25"
+        striped-rows
+      >
+        <template #[`item.name`]="{ item }">
+          <div class="d-flex align-center ga-3">
+            <v-avatar
+              :color="item.isActive ? 'primary' : 'surface-variant'"
+              size="32"
+              variant="tonal"
+            >
+              <v-icon
+                :icon="item.isActive ? 'person' : 'person_off'"
+                size="18"
+              />
+            </v-avatar>
+            <div>
+              <div>{{ item.name }}</div>
+              <div class="text-body-small text-medium-emphasis">
+                {{ item.email }}
+              </div>
             </div>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <template #[`item.status`]="{ item }">
-        <v-chip
-          :color="item.isActive ? 'success' : 'warning'"
-          size="small"
-        >
-          {{ item.isActive ? 'Active' : 'Deactivated' }}
-        </v-chip>
-        <v-chip
-          v-if="!item.emailVerified"
-          class="ml-1"
-          size="small"
-          variant="tonal"
-        >
-          Unverified
-        </v-chip>
-      </template>
-
-      <template #[`item.lastLoginAt`]="{ item }">
-        <app-time-ago
-          v-if="item.lastLoginAt"
-          :value="item.lastLoginAt"
-        />
-        <span
-          v-else
-          class="text-medium-emphasis"
-        >Never</span>
-      </template>
-
-      <template #[`item.actions`]="{ item }">
-        <!-- flex-nowrap: three small buttons overflow the actions column at its
-             natural width and the third wraps onto a second line, which grows
-             the row and reads as a layout bug. -->
-        <div class="d-flex justify-end flex-nowrap ga-1">
-          <v-btn
-            icon="edit"
-            aria-label="Edit user"
+        <template #[`item.status`]="{ item }">
+          <v-chip
+            :color="item.isActive ? 'success' : 'warning'"
             size="small"
-            title="Edit"
-            variant="text"
-            @click.stop="edit(item)"
-          />
-          <!--
-            Hidden on the viewer's own row rather than offered and then refused
-            with a 422. The server enforces both guards regardless.
-          -->
-          <v-btn
-            v-if="!item.isSelf"
-            :icon="item.isActive ? 'person_off' : 'how_to_reg'"
-            :aria-label="item.isActive ? 'Deactivate user' : 'Reactivate user'"
+          >
+            {{ item.isActive ? 'Active' : 'Deactivated' }}
+          </v-chip>
+          <v-chip
+            v-if="!item.emailVerified"
+            class="ml-1"
             size="small"
-            :title="item.isActive ? 'Deactivate' : 'Reactivate'"
-            variant="text"
-            @click.stop="toggleActive(item)"
-          />
-          <v-btn
-            v-if="!item.isSelf"
-            color="error"
-            icon="delete"
-            aria-label="Delete user"
-            size="small"
-            title="Delete"
-            variant="text"
-            @click.stop="destroy(item)"
-          />
-        </div>
-      </template>
+            variant="tonal"
+          >
+            Unverified
+          </v-chip>
+        </template>
 
-      <template #no-data>
-        <app-empty-state
-          description="Nobody matches those filters."
-          icon="group"
-          title="No users"
-        />
-      </template>
-    </app-pagination-table>
+        <template #[`item.lastLoginAt`]="{ item }">
+          <app-time-ago
+            v-if="item.lastLoginAt"
+            :value="item.lastLoginAt"
+          />
+          <span
+            v-else
+            class="text-medium-emphasis"
+          >Never</span>
+        </template>
+
+        <template #[`item.actions`]="{ item }">
+          <!-- flex-nowrap: three small buttons overflow the actions column at its
+               natural width and the third wraps onto a second line, which grows
+               the row and reads as a layout bug. -->
+          <div class="d-flex justify-end flex-nowrap ga-1">
+            <v-btn
+              icon="edit"
+              aria-label="Edit user"
+              size="small"
+              title="Edit"
+              variant="text"
+              @click.stop="edit(item)"
+            />
+            <!--
+              Hidden on the viewer's own row rather than offered and then refused
+              with a 422. The server enforces both guards regardless.
+            -->
+            <v-btn
+              v-if="!item.isSelf"
+              :icon="item.isActive ? 'person_off' : 'how_to_reg'"
+              :aria-label="item.isActive ? 'Deactivate user' : 'Reactivate user'"
+              size="small"
+              :title="item.isActive ? 'Deactivate' : 'Reactivate'"
+              variant="text"
+              @click.stop="toggleActive(item)"
+            />
+            <v-btn
+              v-if="!item.isSelf"
+              color="error"
+              icon="delete"
+              aria-label="Delete user"
+              size="small"
+              title="Delete"
+              variant="text"
+              @click.stop="destroy(item)"
+            />
+          </div>
+        </template>
+
+        <template #no-data>
+          <app-empty-state
+            description="Nobody matches those filters."
+            icon="group"
+            title="No users"
+          />
+        </template>
+      </app-pagination-table>
+    </template>
 
     <user-form-dialog
       v-model="dialog"
@@ -171,6 +184,9 @@ export default defineComponent({
       filters: {search: '', status: null as string | null},
       dialog: false,
       editing: null as ManagedUser | null,
+      // Whether this user may manage users, from a one-row probe on load. null
+      // until it answers, so nothing flashes for someone who is refused.
+      forbidden: null as boolean | null,
       statuses: [
         {title: 'All', value: null},
         {title: 'Active', value: 'active'},
@@ -183,6 +199,12 @@ export default defineComponent({
         {title: '', key: 'actions', sortable: false, align: 'end' as const, width: 170, nowrap: true},
       ],
     }
+  },
+  async created() {
+    // AppPaginationTable shows a refusal as raw server text and has no error
+    // event, so ask once here.
+    const response = await this.$http.get("manage/users", {params: {itemsPerPage: 1}}).catch((e: any) => e)
+    this.forbidden = response.status === 403
   },
   methods: {
     reload() {
@@ -203,7 +225,9 @@ export default defineComponent({
     async toggleActive(user: ManagedUser) {
       if (user.isActive && !await this.$confirm(
         'Deactivate user?',
-        `${user.name} will be signed out everywhere and will not be able to sign back in.`
+        `${user.name} will be signed out everywhere and will not be able to sign back in.`,
+        "warning",
+        {buttonTrueText: "Deactivate", buttonFalseText: "Cancel", buttonTrueColor: "warning"},
       )) return
 
       if (await this.setActive(user, !user.isActive)) this.reload()
@@ -212,7 +236,8 @@ export default defineComponent({
       if (!await this.$confirm(
         'Delete user?',
         `${user.name} will be removed permanently. Deactivating instead keeps their history.`,
-        'error'
+        "error",
+        {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"},
       )) return
 
       if (await this.remove(user)) this.reload()

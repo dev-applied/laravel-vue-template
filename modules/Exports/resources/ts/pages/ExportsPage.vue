@@ -38,7 +38,7 @@ export default defineComponent({
       this.$http.download(`/exports/${record.id}/download`)
     },
     async remove(record: ExportRecord) {
-      if (!await this.$confirm("Delete this export and its file?", "Delete export")) return
+      if (!await this.$confirm("Delete export?", "The export and its file will be removed.", "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/exports/${record.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return

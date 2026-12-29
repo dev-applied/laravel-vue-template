@@ -125,6 +125,16 @@ test('staff with the ability see internal notes', function () {
         ->assertJsonPath('comments.0.body', 'Staff only');
 });
 
+test('the list says whether the viewer may post internal notes', function () {
+    $url = "/api/v1/comments/item/{$this->item->id}";
+
+    $this->actingAs($this->user)->getJson($url)->assertJsonPath('canPostInternal', false);
+
+    Gate::define('see-internal-comments', fn () => true);
+
+    $this->actingAs($this->user)->getJson($url)->assertJsonPath('canPostInternal', true);
+});
+
 test('posting an internal note without the ability is refused', function () {
     // Otherwise anyone could file a note they cannot see, and staff would be
     // reading input from someone never meant to write there.
