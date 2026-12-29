@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import {useMessageStore} from "@/stores/message"
 import AppEmptyState from "@/components/AppEmptyState.vue"
@@ -13,7 +14,7 @@ interface Invitation {
 
 export default defineComponent({
   name: "InvitationsPage",
-  components: {AppEmptyState, AppSelect, AppTextField, AppTimeAgo},
+  components: {AppPageHeader, AppEmptyState, AppSelect, AppTextField, AppTimeAgo},
   data() {
     return {
       invitations: [] as Invitation[],
@@ -89,9 +90,7 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <h1 class="text-headline-large mb-4">
-      Invitations
-    </h1>
+    <AppPageHeader title="Invitations" />
 
     <!-- No invite form for someone who may not invite: it looked usable and
          every send failed. -->
@@ -105,17 +104,16 @@ export default defineComponent({
             v-model="form.email"
             label="Email address"
             :error-messages="errors.email"
-            class="flex-grow-1"
-            style="min-width: 240px"
+            class="flex-grow-1 module-field"
           />
           <AppSelect
             v-if="assignableRoles?.length"
             v-model="form.role"
             :items="assignableRoles"
+            class="module-field"
             label="Role (optional)"
             :error-messages="errors.role"
             clearable
-            style="max-width: 200px"
           />
           <v-btn
             color="primary"
@@ -196,3 +194,14 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+</style>

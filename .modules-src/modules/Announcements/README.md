@@ -84,7 +84,7 @@ Then an announcement with `audience = "role:editor"` reaches editors only.
 
 ## Design decisions worth knowing
 
-**An unknown audience fails closed.** If the resolver does not recognise the
+**An unknown audience fails closed.** If the resolver does not recognize the
 audience string, nobody sees it. The other direction — defaulting to "show it"
 — broadcasts something meant for one group to the entire user base, and there
 is no un-sending that.

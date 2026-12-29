@@ -39,7 +39,7 @@ The **dry run is the point**. It reports exactly which lines would fail, and
 why, before anything is written. An importer that only tells you afterwards is
 one people work around.
 
-## Behaviour worth knowing
+## Behavior worth knowing
 
 - **A bad row fails alone.** Each row is validated and persisted in its own
   transaction, so a 5,000-row file with one bad row imports 4,999 and names the

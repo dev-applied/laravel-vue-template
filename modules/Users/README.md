@@ -57,7 +57,7 @@ RolesPermissions module — with it absent the list is empty, every check fails,
 and a gated route would bounce *everyone* to the dashboard. Shipping it gated
 would make this module broken out of the box on its own.
 
-That is not a hole: the API is gated regardless, so an unauthorised visitor
+That is not a hole: the API is gated regardless, so an unauthorized visitor
 reaches the screen and the table shows the 403. If you run RolesPermissions and
 would rather the page never render at all, add the gate in
 `modules/Users/resources/ts/routes.ts`:
@@ -67,7 +67,7 @@ RouteDesigner.route("/users", () => import(...), ROUTES.USERS)
   .addPermissionAny("users.manage")
 ```
 
-## Behaviour worth knowing
+## Behavior worth knowing
 
 **Deactivation is the default, deletion is separate.** Deactivating sets
 `deactivated_at` and **revokes every Sanctum token the user holds**. Without that,
@@ -86,7 +86,7 @@ has been typed into a chat window.
 
 **An empty password string is treated as absent.** A form that only edits a name
 still posts `password=""`; `nullable` does not catch that, so the save would be
-rejected for a password nobody typed. Normalised in `prepareForValidation()`, so
+rejected for a password nobody typed. Normalized in `prepareForValidation()`, so
 web, mobile and direct API calls all behave the same.
 
 **Search is grouped.** `first_name` / `last_name` / `email` are OR'd inside a
@@ -98,7 +98,7 @@ moment someone types their name.
 
 ```
 Http/Controllers/UserController.php    CRUD + deactivate/reactivate
-Http/Requests/                         Store/Update, empty-password normalisation
+Http/Requests/                         Store/Update, empty-password normalization
 Http/Resources/UserResource.php        camelCase; parses deactivated_at defensively
 Support/UserGuard.php                  self / last-active protections
 Support/ManagesUsers.php               optional User-model trait (isActive(), scopeActive())

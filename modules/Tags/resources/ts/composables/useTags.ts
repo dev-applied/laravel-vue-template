@@ -80,7 +80,7 @@ export function useRecordTags(type: string, id: number | string) {
     saving.value = false
     if ($error(response.status, response.data?.message, response.data?.errors)) return false
 
-    // Take the server's list: it is the one that normalised the names, so the
+    // Take the server's list: it is the one that normalized the names, so the
     // chips show the canonical tag rather than what was typed.
     tags.value = response.data.tags
 

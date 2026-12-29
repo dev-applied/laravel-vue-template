@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
@@ -9,7 +10,7 @@ interface Role { id: number, name: string, permissions: Permission[], usersCount
 /** Role CRUD with a permission matrix grouped by the dotted prefix. */
 export default defineComponent({
   name: "RolesPage",
-  components: {AppEmptyState, AppTextField},
+  components: {AppPageHeader, AppEmptyState, AppTextField},
   data() {
     return {
       roles: [] as Role[],
@@ -114,19 +115,17 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap mb-4 ga-2">
-      <h1 class="text-headline-large">
-        Roles
-      </h1>
-      <v-spacer />
-      <v-btn
-        color="primary"
-        prepend-icon="add"
-        @click="open(null)"
-      >
-        New role
-      </v-btn>
-    </div>
+    <AppPageHeader title="Roles">
+      <template #actions>
+        <v-btn
+          color="primary"
+          prepend-icon="add"
+          @click="open(null)"
+        >
+          New role
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <v-card :loading="loading">
       <v-table v-if="roles.length">

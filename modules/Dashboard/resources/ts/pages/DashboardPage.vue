@@ -1,19 +1,17 @@
 <template>
   <v-container fluid>
-    <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <h1 class="text-headline-small">
-        {{ title }}
-      </h1>
-      <v-spacer />
-      <v-btn
-        :loading="loading"
-        icon="refresh"
-        aria-label="Refresh the dashboard"
-        size="small"
-        variant="text"
-        @click="fetch()"
-      />
-    </div>
+    <AppPageHeader :title="title">
+      <template #actions>
+        <v-btn
+          :loading="loading"
+          icon="refresh"
+          aria-label="Refresh the dashboard"
+          size="small"
+          variant="text"
+          @click="fetch()"
+        />
+      </template>
+    </AppPageHeader>
 
     <!-- Skeletons only on the very first load. A refresh keeps the numbers on
          screen instead of flashing the whole grid back to grey. -->
@@ -92,6 +90,7 @@
 </template>
 
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import useDashboard from "@modules/Dashboard/resources/ts/composables/useDashboard"
 import AppStatTile from "@modules/Dashboard/resources/ts/components/AppStatTile.vue"
@@ -100,7 +99,7 @@ import AppActivityFeed from "@modules/Dashboard/resources/ts/components/AppActiv
 
 export default defineComponent({
   name: "DashboardPage",
-  components: {AppStatTile, AppActionQueue, AppActivityFeed},
+  components: {AppPageHeader, AppStatTile, AppActionQueue, AppActivityFeed},
   props: {
     title: {type: String, default: "Dashboard"},
     /** Seconds between silent refreshes. 0 disables polling. */

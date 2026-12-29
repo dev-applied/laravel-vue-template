@@ -1,7 +1,7 @@
 # Favorites
 
 Star anything. A polymorphic pivot, a toggle endpoint, a trait for the models
-being starred, a star button, and a "My favourites" page.
+being starred, a star button, and a "My favorites" page.
 
 Built because the org-wide sweep found it hand-rolled in 7 of 39 Laravel repos —
 the only genuinely new, recurring, extractable candidate that sweep turned up.
@@ -13,7 +13,7 @@ php artisan module:add Favorites
 php artisan migrate
 ```
 
-Then register what can be favourited, from `AppServiceProvider::boot()`:
+Then register what can be favorited, from `AppServiceProvider::boot()`:
 
 ```php
 app(FavoritableRegistry::class)->register('article', Article::class, ability: 'view');
@@ -34,9 +34,9 @@ class Article extends Model
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/v1/favorites` | The caller's own favourites, newest first. `?type=` filters. |
+| GET | `/api/v1/favorites` | The caller's own favorites, newest first. `?type=` filters. |
 | POST | `/api/v1/favorites/{type}/{id}` | Toggle. Returns `{favorited: bool}`. |
-| DELETE | `/api/v1/favorites/{type}/{id}` | Explicit un-favourite. Idempotent. |
+| DELETE | `/api/v1/favorites/{type}/{id}` | Explicit un-favorite. Idempotent. |
 
 All require `auth:sanctum`. Every query is scoped to `$request->user()`, and no
 endpoint takes a user id — there is deliberately no admin surface, because "what
@@ -52,7 +52,7 @@ The type arrives as a URL segment. Without an allow-list a caller could star any
 Eloquent class in the app. That much is the same argument as
 `CommentableRegistry` and `TaggableRegistry`.
 
-The extra step here is that **a favourite is readable back**: `GET /favorites`
+The extra step here is that **a favorite is readable back**: `GET /favorites`
 returns a *label* for every starred record. So without a per-record
 authorization check, starring is a way to read the title of anything you can
 name, and un-starring tells you whether it existed. Pass `ability: null` only
@@ -66,9 +66,9 @@ leaves a double-tap showing the opposite of the truth. The endpoint decides, and
 the button renders what came back rather than flipping locally.
 
 The unique index on `(user_id, favoritable_type, favoritable_id)` is what makes a
-favourite a set membership rather than an event. Two tabs racing produce one row;
+favorite a set membership rather than an event. Two tabs racing produce one row;
 the loser's insert fails on the index and is treated as success, because the
-favourite now exists, which is what that caller asked for.
+favorite now exists, which is what that caller asked for.
 
 ## The trait
 
@@ -103,5 +103,5 @@ returned rather than a local flip.
 - **Counts.** "How many people starred this" is a different feature with
   different privacy properties, and the obvious implementation (a `withCount`
   on the same relation) is the disclosure `withFavoritedBy` exists to avoid.
-- **Ordering / collections.** Folders of favourites is a real product, not a
+- **Ordering / collections.** Folders of favorites is a real product, not a
   pivot table.

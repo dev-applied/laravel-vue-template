@@ -159,7 +159,7 @@ had shared — a shared view whose owner is gone has nobody who can maintain it.
 
 ### One thing the payload does NOT guarantee
 
-`payload` is a MySQL `json` column, and MySQL's native JSON type is a normalised
+`payload` is a MySQL `json` column, and MySQL's native JSON type is a normalized
 binary format: it **sorts object keys** (by length, then lexicographically) and
 drops duplicates. MariaDB's `JSON` is LONGTEXT plus a CHECK constraint and hands
 back the literal string, so the two engines genuinely differ here.

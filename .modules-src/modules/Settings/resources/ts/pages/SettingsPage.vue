@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppSettingField from "@modules/Settings/resources/ts/components/AppSettingField.vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
@@ -6,7 +7,7 @@ import useSettings, {type SettingGroup} from "@modules/Settings/resources/ts/com
 
 export default defineComponent({
   name: "SettingsPage",
-  components: {AppSettingField, AppEmptyState},
+  components: {AppPageHeader, AppSettingField, AppEmptyState},
   setup() {
     return useSettings()
   },
@@ -46,25 +47,25 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <h1 class="text-headline-large">
-        Settings
-      </h1>
-      <v-spacer />
-      <!-- Only when there are settings to save. A refused or empty page used
-           to offer Save beside "You cannot read the settings". -->
-      <v-btn
-        v-if="!forbidden && groups.length"
-        color="primary"
-        :disabled="!loaded"
-        :loading="saving"
-        prepend-icon="save"
-        variant="flat"
-        @click="submit"
-      >
-        Save
-      </v-btn>
-    </div>
+    <AppPageHeader title="Settings">
+      <template #actions>
+        <!-- Hidden, not disabled, when the read was refused. A greyed-out Save
+             on a page that just said "you cannot read the settings" invites the
+             user to try, and implies the refusal might be temporary. It is
+             hidden on an empty page too: there is nothing to save. -->
+        <v-btn
+          v-if="!forbidden && groups.length"
+          color="primary"
+          :disabled="!loaded"
+          :loading="saving"
+          prepend-icon="save"
+          variant="flat"
+          @click="submit"
+        >
+          Save
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <v-card>
       <v-progress-linear

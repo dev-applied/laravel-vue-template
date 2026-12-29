@@ -14,7 +14,7 @@ use Modules\Favorites\Models\Favorite;
 use Modules\Favorites\Support\FavoritableRegistry;
 
 /**
- * Favourites are per-user by definition, so every query here is scoped to
+ * Favorites are per-user by definition, so every query here is scoped to
  * `$request->user()` and none of them takes a user id from the caller. There is
  * deliberately no admin surface: "what has this person starred" is not an
  * administrative question, and adding the endpoint would make it one.
@@ -23,7 +23,7 @@ class FavoriteController extends Controller
 {
     public function __construct(private readonly FavoritableRegistry $registry) {}
 
-    /** The current user's favourites, newest first. */
+    /** The current user's favorites, newest first. */
     public function index(Request $request): AnonymousResourceCollection
     {
         $favorites = Favorite::query()
@@ -70,7 +70,7 @@ class FavoriteController extends Controller
             Favorite::query()->create($attributes);
         } catch (QueryException $e) {
             // Two tabs, one star. The unique index is what actually prevents
-            // the duplicate; losing that race means the favourite now exists,
+            // the duplicate; losing that race means the favorite now exists,
             // which is the state the caller asked for either way.
             if (! $this->isDuplicate($e)) {
                 throw $e;
@@ -81,7 +81,7 @@ class FavoriteController extends Controller
     }
 
     /**
-     * Explicit un-favourite.
+     * Explicit un-favorite.
      *
      * Idempotent on purpose: a client retrying a delete it already made should
      * get the same answer, not a 404 that reads like the record vanished.

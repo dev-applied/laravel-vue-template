@@ -30,7 +30,7 @@ a model it does not own.
 send lives in `SmsManager`, because a rule enforced per-driver is a rule that is
 missing the day somebody adds the second driver:
 
-1. **Normalise to E.164** so the opt-out list can match at all.
+1. **Normalize to E.164** so the opt-out list can match at all.
 2. **Check the opt-out list.**
 3. **Log the attempt** — including refusals, which are the ones support asks
    about.
@@ -114,7 +114,7 @@ it without a network or a vendor double.
 
 ## Tests
 
-`SmsMessagingTest.php` — E.164 normalisation across nine input shapes, opt-out
+`SmsMessagingTest.php` — E.164 normalization across nine input shapes, opt-out
 matching whatever format was typed, suppression being recorded rather than
 silently dropped, and the log falling closed.
 `InboundSmsTest.php` — every STOP spelling, the empty-TwiML reply, START

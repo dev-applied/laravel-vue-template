@@ -1,8 +1,10 @@
 <script lang="ts">
 import {defineComponent} from "vue"
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextarea from "@/components/fields/AppTextarea.vue"
+import {ROUTES} from "@modules/Support/resources/ts/routes"
 
 interface Reply {id: number, body: string, isInternal: boolean, author: string | null, createdAt: string}
 interface Ticket {
@@ -12,10 +14,11 @@ interface Ticket {
 
 export default defineComponent({
   name: "TicketPage",
-  components: {AppTimeAgo, AppSelect, AppTextarea},
+  components: {AppPageHeader, AppTimeAgo, AppSelect, AppTextarea},
   props: {id: {type: [String, Number], required: true}},
   data() {
     return {
+      ROUTES,
       ticket: null as Ticket | null,
       loading: false,
       reply: {body: "", is_internal: false},
@@ -61,33 +64,36 @@ export default defineComponent({
 
 <template>
   <v-container v-if="ticket">
-    <div class="d-flex align-center mb-4 ga-3 flex-wrap">
-      <h1 class="text-headline-small">
-        {{ ticket.subject }}
-      </h1>
-      <v-chip
-        size="small"
-        label
-      >
-        {{ ticket.reference }}
-      </v-chip>
-      <v-spacer />
+    <!-- The reference was a chip wedged between the subject and a spacer. It
+         is metadata about the ticket, not a status, so it reads better as the
+         header subtitle — and that frees the row for a way back to the queue,
+         which this page did not previously have. -->
+    <AppPageHeader
+      :back-to="$routeTo(ROUTES.TICKETS)"
+      :subtitle="ticket.reference"
+      :title="ticket.subject"
+    />
+
+    <!-- Status and priority CHANGE the ticket, so they are controls rather than
+         page actions. They stay out of the header's actions slot, which is a
+         button area that stacks fields into a narrow column. -->
+    <div class="module-filters">
       <AppSelect
-        :model-value="ticket.status"
-        :items="statuses"
-        label="Status"
+        class="module-field"
         density="compact"
         hide-details
-        style="max-width: 170px"
+        :items="statuses"
+        label="Status"
+        :model-value="ticket.status"
         @update:model-value="v => patch({status: v})"
       />
       <AppSelect
-        :model-value="ticket.priority"
-        :items="priorities"
-        label="Priority"
+        class="module-field"
         density="compact"
         hide-details
-        style="max-width: 170px"
+        :items="priorities"
+        label="Priority"
+        :model-value="ticket.priority"
         @update:model-value="v => patch({priority: v})"
       />
     </div>
@@ -96,7 +102,7 @@ export default defineComponent({
       <v-card-subtitle class="pt-3">
         {{ ticket.name }} &lt;{{ ticket.email }}&gt; · <AppTimeAgo :value="ticket.createdAt" />
       </v-card-subtitle>
-      <v-card-text style="white-space: pre-wrap">
+      <v-card-text class="module-preserve-breaks">
         {{ ticket.body }}
       </v-card-text>
     </v-card>
@@ -118,7 +124,7 @@ export default defineComponent({
           internal note — not emailed
         </v-chip>
       </v-card-subtitle>
-      <v-card-text style="white-space: pre-wrap">
+      <v-card-text class="module-preserve-breaks">
         {{ entry.body }}
       </v-card-text>
     </v-card>
@@ -155,3 +161,32 @@ export default defineComponent({
     <v-progress-circular indeterminate />
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Per-record controls sit in a recessed strip, matching the filter strips
+   elsewhere, rather than in the header's button area. */
+.module-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--v-module-gutter, 16px);
+  padding: calc(var(--v-module-gutter, 16px) * 0.75) var(--v-module-gutter, 16px);
+  margin-bottom: var(--v-module-gutter, 16px);
+  border-radius: var(--v-module-card-radius, 12px);
+  background: rgba(var(--v-theme-on-surface), var(--v-module-surface-sunken, 0.04));
+}
+
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+
+/* Ticket bodies arrive as plain text with meaningful line breaks. */
+.module-preserve-breaks {
+  white-space: pre-wrap;
+}
+</style>

@@ -21,7 +21,10 @@ class ModuleServiceProvider extends ServiceProvider
 
         // Permissive by default — a shared board is the common shape, and the
         // destructive operations do not depend on this. See TaskScope.
-        $this->app->bind(TaskScope::class, NullTaskScope::class);
+        // bindIf, NOT bind — a plain bind here silently beats any project
+        // override whose provider registered earlier, and provider order is
+        // the alphabetical order of modules/*. See NullTaskScope.
+        $this->app->bindIf(TaskScope::class, NullTaskScope::class);
     }
 
     public function boot(): void

@@ -138,7 +138,7 @@ retry is about to succeed.
 clears the tier but forgets an expiry column leaves a ghost entitlement some
 other code path will honour.
 
-**An unrecognised event type is inert.** Vendors add types over time; a new one
+**An unrecognized event type is inert.** Vendors add types over time; a new one
 must never corrupt a paying customer's state.
 
 **The entitlement identifier beats the product SKU, in order.** Entitlements

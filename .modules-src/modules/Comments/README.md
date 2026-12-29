@@ -103,7 +103,7 @@ email or a Slack post. It reports the fact; the project decides what happens.
 ## Design decisions worth knowing
 
 **Editing does not re-notify.** The event fires once per *newly* mentioned
-person. Re-notifying everyone when someone fixes a typo is the behaviour that
+person. Re-notifying everyone when someone fixes a typo is the behavior that
 trains people to ignore mentions entirely.
 
 **A mention of a user who no longer exists is dropped, not fatal.** Syncing a

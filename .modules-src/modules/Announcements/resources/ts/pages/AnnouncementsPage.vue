@@ -1,4 +1,6 @@
 <script lang="ts">
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
@@ -9,9 +11,17 @@ import type {Announcement} from "@modules/Announcements/resources/ts/composables
 
 export default defineComponent({
   name: "AnnouncementsPage",
-  components: {AppEmptyState, AppTimeAgo, AppSelect, AnnouncementFormDialog},
+  components: {AppStatusBadge, AppPageHeader, AppEmptyState, AppTimeAgo, AppSelect, AnnouncementFormDialog},
   data() {
     return {
+      // Announcement lifecycle as a MEANING. `live` is the only one that is
+      // actually doing anything, so it is the only one colored as such.
+      STATE_MAP: {
+        draft:     {color: "",        icon: "edit_note",     label: "Draft"},
+        scheduled: {color: "info",    icon: "schedule",      label: "Scheduled"},
+        live:      {color: "success", icon: "campaign",      label: "Live"},
+        expired:   {color: "warning", icon: "history_toggle_off", label: "Expired"},
+      },
       announcements: [] as Announcement[],
       loading:  false,
       saving:   false,
@@ -34,6 +44,14 @@ export default defineComponent({
     await this.load()
   },
   methods: {
+    // The calendar date, not "in 2 days": a start three calendar days away
+    // read as "starts in 2 days", and the real date only showed on hover.
+    formatDay(date: string): string {
+      return dayjs(date).format("MMM D, YYYY")
+    },
+    isFuture(date: string): boolean {
+      return new Date(date) > new Date()
+    },
     async load() {
       this.loading = true
       const response = await this.$http.get("/announcements", {
@@ -78,21 +96,18 @@ export default defineComponent({
 
       await this.load()
     },
-    // The calendar date, not "in 2 days": a start three calendar days away
-    // read as "starts in 2 days", and the real date only showed on hover.
-    formatDay(date: string): string {
-      return dayjs(date).format("MMM D, YYYY")
-    },
-    isFuture(date: string): boolean {
-      return new Date(date) > new Date()
-    },
-    stateLabel(announcement: Announcement): {text: string, color: string} {
-      if (!announcement.publishedAt) return {text: "Draft", color: "default"}
-      if (announcement.isLive) return {text: "Live", color: "success"}
+    /**
+     * The lifecycle state as a KEY rather than a {text, color} pair. The colors
+     * moved into STATE_MAP, so a project re-branding its theme re-colors these
+     * without editing this method.
+     */
+    state(announcement: Announcement): string {
+      if (!announcement.publishedAt) return "draft"
+      if (announcement.isLive) return "live"
       if (announcement.startsAt && new Date(announcement.startsAt) > new Date()) {
-        return {text: "Scheduled", color: "info"}
+        return "scheduled"
       }
-      return {text: "Expired", color: "warning"}
+      return "expired"
     },
   },
 })
@@ -100,20 +115,18 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <h1 class="text-headline-large">
-        Announcements
-      </h1>
-      <v-spacer />
-      <v-btn
-        v-if="forbidden === false"
-        color="primary"
-        prepend-icon="add"
-        @click="create"
-      >
-        New announcement
-      </v-btn>
-    </div>
+    <AppPageHeader title="Announcements">
+      <template #actions>
+        <v-btn
+          v-if="forbidden === false"
+          color="primary"
+          prepend-icon="add"
+          @click="create"
+        >
+          New announcement
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <v-card
       v-if="forbidden === false"
@@ -122,10 +135,10 @@ export default defineComponent({
       <v-card-text>
         <AppSelect
           v-model="status"
+          class="module-field"
           hide-details
           :items="statuses"
           label="Status"
-          style="max-width: 240px"
           @update:model-value="load"
         />
       </v-card-text>
@@ -184,13 +197,11 @@ export default defineComponent({
                 {{ announcement.dismissalCount }}
               </v-chip>
 
-              <v-chip
-                :color="stateLabel(announcement).color"
-                density="comfortable"
+              <AppStatusBadge
+                :map="STATE_MAP"
                 size="small"
-              >
-                {{ stateLabel(announcement).text }}
-              </v-chip>
+                :value="state(announcement)"
+              />
 
               <v-btn
                 :icon="announcement.publishedAt ? 'visibility_off' : 'send'"
@@ -240,3 +251,14 @@ export default defineComponent({
     />
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+</style>

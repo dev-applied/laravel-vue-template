@@ -20,7 +20,7 @@ return new class extends Migration
             $table->morphs('favoritable');
             $table->timestamps();
 
-            // The uniqueness IS the feature. A favourite is a set membership,
+            // The uniqueness IS the feature. A favorite is a set membership,
             // not an event: without this a double-tap or two tabs leave two
             // rows, the list shows duplicates, and un-favouriting removes one
             // of them and looks broken.

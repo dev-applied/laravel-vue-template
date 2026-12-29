@@ -72,8 +72,7 @@ export default defineComponent({
 
 <template>
   <v-container
-    class="d-flex justify-center align-center"
-    style="min-height: 100vh"
+    class="d-flex justify-center align-center module-screen"
   >
     <v-card
       width="440"
@@ -135,3 +134,11 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* A standalone screen that centers its card. The viewport fraction is a token
+   so a host embedding this in a shorter shell can retune it. */
+.module-screen {
+  min-height: var(--v-module-screen-min-h, 100vh);
+}
+</style>

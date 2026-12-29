@@ -15,12 +15,43 @@ export default defineComponent({
       reference: null as string | null,
     }
   },
-  created() {
-    // Pre-fill for a signed-in user; they should not retype what we know.
-    const user = this.$auth.user as any
-    if (user) {
-      this.form.name  = [user.first_name, user.last_name].filter(Boolean).join(" ")
-      this.form.email = user.email ?? ""
+  computed: {
+    /**
+     * This page uses the Empty layout on purpose — the person who cannot log
+     * in is exactly the person who needs to reach support, so it must render
+     * with no app chrome and no auth. The cost is that a SIGNED-IN user
+     * clicking Support is dropped out of the application with no nav, no app
+     * bar and no way back. This is the way back, shown only to them.
+     */
+    signedIn(): boolean {
+      return !!this.$auth.user
+    },
+  },
+  watch: {
+    // Watched, not read once in created(). Auth is bootstrapped by an async
+    // GET /auth, so on a cold load of this page created() runs while the store
+    // is still null and the prefill silently does nothing — which is how it
+    // shipped: a signed-in user retyping the name and email we already had.
+    "$auth.user": {
+      immediate: true,
+      handler(user: {first_name?: string, last_name?: string, email?: string} | null) {
+        if (!user) return
+
+        this.form.name  = [user.first_name, user.last_name].filter(Boolean).join(" ")
+        this.form.email = user.email ?? ""
+      },
+    },
+  },
+  async created() {
+    // The route carries no Authentication middleware — deliberately, so a
+    // locked-out user can still reach it — which also means nothing has
+    // populated the auth store by the time this renders. $auth.user is null
+    // for a signed-in visitor unless we ask. A failure here is expected and
+    // ignored: not being signed in is the normal case for this page.
+    try {
+      await this.$auth.loadUser()
+    } catch {
+      // Anonymous visitor. The form works exactly as it should.
     }
   },
   methods: {
@@ -46,12 +77,23 @@ export default defineComponent({
 
 <template>
   <v-container
-    class="d-flex justify-center align-center"
-    style="min-height: 100vh"
+    class="d-flex flex-column justify-center align-center ga-3 module-screen"
   >
+    <div
+      v-if="signedIn"
+      class="d-flex module-form-width"
+    >
+      <v-btn
+        variant="text"
+        prepend-icon="arrow_back"
+        :to="{name: 'dashboard'}"
+      >
+        Back to the app
+      </v-btn>
+    </div>
+
     <v-card
-      width="560"
-      max-width="95vw"
+      class="module-form-width"
     >
       <template v-if="reference">
         <v-card-title tag="h1">
@@ -99,12 +141,12 @@ export default defineComponent({
                type="hidden" — some bots skip those; off-screen is stickier. -->
           <input
             v-model="form.website"
+            class="module-visually-hidden"
             type="text"
             name="website"
             tabindex="-1"
             autocomplete="off"
             aria-hidden="true"
-            style="position:absolute;left:-9999px;width:1px;height:1px"
           >
         </v-card-text>
         <v-card-actions>
@@ -121,3 +163,28 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* The contact card and the back-button row above it must line up. Both carried
+   a literal 560px, so widening one silently misaligned the other. */
+.module-form-width {
+  width: var(--v-module-form-width, 560px);
+  max-width: 95vw;
+}
+
+/* A standalone screen that centers its card. The viewport fraction is a token
+   so a host embedding this in a shorter shell can retune it. */
+.module-screen {
+  min-height: var(--v-module-screen-min-h, 100vh);
+}
+
+/* Honeypot. Off-screen rather than display:none, because a bot that skips
+   hidden fields will happily fill one it can still see in the DOM. */
+.module-visually-hidden {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+</style>

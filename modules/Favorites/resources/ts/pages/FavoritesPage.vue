@@ -1,8 +1,6 @@
 <template>
   <v-container>
-    <h1 class="text-headline-small mb-4">
-      My favorites
-    </h1>
+    <AppPageHeader title="My favorites" />
 
     <v-skeleton-loader
       v-if="loading && !loaded"
@@ -23,7 +21,7 @@
         :subtitle="subtitleFor(favorite)"
       >
         <template #title>
-          <!-- A favourite outlives a hard-deleted target, so the record can be
+          <!-- A favorite outlives a hard-deleted target, so the record can be
                null. Saying so is better than rendering a blank row. -->
           <span v-if="favorite.record">{{ favorite.record.label }}</span>
           <span
@@ -58,6 +56,7 @@
 </template>
 
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppFavoriteButton from "@modules/Favorites/resources/ts/components/AppFavoriteButton.vue"
@@ -65,7 +64,7 @@ import useFavorites, {type FavoriteItem} from "@modules/Favorites/resources/ts/c
 
 export default defineComponent({
   name: "FavoritesPage",
-  components: {AppEmptyState, AppFavoriteButton},
+  components: {AppPageHeader, AppEmptyState, AppFavoriteButton},
   setup() {
     return useFavorites()
   },

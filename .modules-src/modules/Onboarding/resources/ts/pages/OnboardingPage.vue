@@ -1,11 +1,12 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import {useOnboarding, type OnboardingStep} from "@modules/Onboarding/resources/ts/composables/useOnboarding"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 
 export default defineComponent({
   name: "OnboardingPage",
-  components: {AppEmptyState},
+  components: {AppPageHeader, AppEmptyState},
   setup() {
     return useOnboarding()
   },
@@ -44,19 +45,17 @@ export default defineComponent({
 
 <template>
   <v-container class="py-8">
-    <div class="d-flex align-center flex-wrap ga-2 mb-2">
-      <h1 class="text-headline-small text-md-headline-medium mb-0">
-        Set up your account
-      </h1>
-      <v-spacer />
-      <v-btn
-        v-if="hasSkippable"
-        variant="text"
-        @click="skipAll"
-      >
-        Skip the optional steps
-      </v-btn>
-    </div>
+    <AppPageHeader title="Set up your account">
+      <template #actions>
+        <v-btn
+          v-if="hasSkippable"
+          variant="text"
+          @click="skipAll"
+        >
+          Skip the optional steps
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <p class="text-body-medium text-medium-emphasis">
       {{ state.completedCount }} of {{ state.total }} done.

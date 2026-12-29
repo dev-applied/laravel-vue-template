@@ -4,7 +4,7 @@ Cross-model search behind one endpoint, with a Cmd/Ctrl+K command palette in
 front of it.
 
 A project declares what is searchable; the module owns the endpoint, the
-per-source authorisation, the grouping and the UI. It needs **no search
+per-source authorization, the grouping and the UI. It needs **no search
 engine** — a source is a closure returning a builder, so the default install is
 plain SQL against tables you already have.
 
@@ -42,15 +42,15 @@ the mistake is silent: add a column to an existing searchable model and it
 quietly becomes readable through search. Here, nothing is searchable until
 somebody writes it down — the same reasoning as `Exports`.
 
-## Authorisation
+## Authorization
 
 `ability` is checked per source, per request, through `Gate::forUser()`.
 
-An unauthorised source is **omitted, not returned empty**. Returning it empty
+An unauthorized source is **omitted, not returned empty**. Returning it empty
 would tell the caller the type exists and that they matched nothing in it —
 a different statement, and one they are not entitled to. `types[]` validates
 against what is *registered* rather than what the caller may reach, for the
-same reason: rejecting an unauthorised type by name would answer the question.
+same reason: rejecting an unauthorized type by name would answer the question.
 
 There is no ownership filtering inside a source. `query` is yours; if rows are
 per-user or per-tenant, scope them there.
@@ -110,7 +110,7 @@ Cmd/Ctrl+K is bound while the palette is mounted. The button exists because a
 shortcut nobody knows about is not a feature — it shows the platform-correct
 hint.
 
-Behaviour worth knowing:
+Behavior worth knowing:
 
 - **Requests are sequenced.** Typing `inv` then `invoice` can otherwise paint
   the `inv` results last, leaving the list disagreeing with the box.
@@ -136,7 +136,7 @@ writing the LIKE yourself, because it round-trips through Scout's builder first.
 ## Tests
 
 `Tests/Feature/GlobalSearchTest.php` covers grouping, per-source presentation,
-authorisation invisibility, `types[]` narrowing, the 2-character floor,
+authorization invisibility, `types[]` narrowing, the 2-character floor,
 `hasMore` without a second query, and registry ordering.
 `SearchHistoryTest.php` covers the collapse-on-repeat rule and the ownership
 boundary on read, delete and clear.

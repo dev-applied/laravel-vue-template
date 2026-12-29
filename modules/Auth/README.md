@@ -176,7 +176,7 @@ Three things worth knowing before changing any of it:
 
 A note for anyone porting this: SLO is HTTP-Redirect binding, and the signature
 covers the URL-encoded **query string** in a fixed parameter order — not the XML.
-`$request->getQueryString()` is the wrong source for it: Symfony normalises,
+`$request->getQueryString()` is the wrong source for it: Symfony normalizes,
 which ksorts the parameters and re-encodes them RFC3986 (`Request.php:679`), so
 neither the order nor the bytes survive. The raw `QUERY_STRING` off the server
 bag is what the IdP signed. The endpoint also tries both of php-saml's

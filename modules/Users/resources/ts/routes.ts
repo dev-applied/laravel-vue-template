@@ -17,7 +17,7 @@ RouteDesigner.group('', function () {
   // broken out of the box for any project that installed it on its own.
   //
   // The API is gated on `can:manage-users` regardless, so this is not a hole:
-  // an unauthorised visitor reaches the screen and the table shows the 403.
+  // an unauthorized visitor reaches the screen and the table shows the 403.
   // Projects running RolesPermissions should add the gate back — see README.
   RouteDesigner.route(
     "/users",

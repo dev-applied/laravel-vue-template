@@ -14,7 +14,7 @@ export interface FavoriteItem {
 }
 
 /**
- * The current user's favourites list.
+ * The current user's favorites list.
  *
  * Read-only here on purpose — starring lives on AppFavoriteButton, next to the
  * thing being starred. A list that could also toggle would need to stay in sync

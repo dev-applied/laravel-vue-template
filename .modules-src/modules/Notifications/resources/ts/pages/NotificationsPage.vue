@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
@@ -12,7 +13,7 @@ import type {NotificationItem} from "@modules/Notifications/resources/ts/composa
  */
 export default defineComponent({
   name: "NotificationsPage",
-  components: {AppTimeAgo, AppEmptyState},
+  components: {AppPageHeader, AppTimeAgo, AppEmptyState},
   data() {
     return {
       notifications: [] as NotificationItem[],
@@ -68,25 +69,23 @@ export default defineComponent({
         cols="12"
         md="8"
       >
-        <div class="d-flex align-center flex-wrap mb-4 ga-2">
-          <h1 class="text-headline-large">
-            Notifications
-          </h1>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            :active="unreadOnly"
-            @click="toggleFilter"
-          >
-            {{ unreadOnly ? "Showing unread" : "Showing all" }}
-          </v-btn>
-          <v-btn
-            variant="text"
-            @click="markAllRead"
-          >
-            Mark all read
-          </v-btn>
-        </div>
+        <AppPageHeader title="Notifications">
+          <template #actions>
+            <v-btn
+              variant="text"
+              :active="unreadOnly"
+              @click="toggleFilter"
+            >
+              {{ unreadOnly ? "Showing unread" : "Showing all" }}
+            </v-btn>
+            <v-btn
+              variant="text"
+              @click="markAllRead"
+            >
+              Mark all read
+            </v-btn>
+          </template>
+        </AppPageHeader>
 
         <v-card :loading="loading">
           <v-list v-if="notifications.length">

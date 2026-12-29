@@ -15,7 +15,6 @@
             <!--            <v-spacer />-->
             <!--            <v-img-->
             <!--              contain-->
-            <!--              :style="{ 'max-width': $vuetify.breakpoint.mdAndUp ? '160px' : '115px' }"-->
             <!--              src="/images/logo.png"-->
             <!--            />-->
           </v-card-title>
@@ -52,9 +51,9 @@
               >
                 <template #append>
                   <v-btn
+                    class="module-nudge-up"
                     icon
                     size="small"
-                    style="margin-top: -2px;"
                     :aria-label="showPassword ? 'Hide the password' : 'Show the password'"
                     @click="showPassword = !showPassword"
                   >
@@ -79,9 +78,9 @@
               >
                 <template #append>
                   <v-btn
+                    class="module-nudge-up"
                     icon
                     size="small"
-                    style="margin-top: -2px;"
                     :aria-label="showConfirmPassword ? 'Hide the password confirmation' : 'Show the password confirmation'"
                     @click="showConfirmPassword = !showConfirmPassword"
                   >
@@ -219,5 +218,10 @@ export default defineComponent({
       }
     }
   }
+}
+
+/* Optical alignment against the adjacent label baseline. */
+.module-nudge-up {
+  margin-top: -2px;
 }
 </style>
