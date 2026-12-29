@@ -12,7 +12,7 @@ import type {NavItem} from "@/layouts/AdminLayout.vue"
  */
 export interface NavEntry {
   title: string
-  /** Material Icons ligature (`group`, `campaign`), never `mdi-*`. */
+  /** Material Icons ligature (`group`, `campaign`), never an MDI name. */
   icon:  string
   route: string
   /** Lower sorts first. Kernel entries use 0 to 10; modules use 20 and up. */

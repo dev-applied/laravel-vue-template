@@ -123,29 +123,36 @@ test('filters captured at request time narrow the exported rows', function () {
 });
 
 test('a file that could not be stored marks the export failed, not completed', function () {
-    // A real folder the job cannot write into. With 'throw' => false (the
-    // default) a failed write returns false rather than throwing, and the
-    // export was marked completed with nothing to download.
-    $root = sys_get_temp_dir().'/unwritable-'.uniqid();
-    mkdir($root.'/exports', 0777, true);
-    chmod($root.'/exports', 0555);
+    // A disk whose writes fail the way an unreachable S3 bucket does. With
+    // 'throw' => false (the default), put() returns false rather than
+    // throwing, and the export was marked completed with nothing to download.
+    Storage::extend('failing-writes', function ($app, array $config) {
+        $adapter = new class(sys_get_temp_dir()) extends League\Flysystem\Local\LocalFilesystemAdapter
+        {
+            public function write(string $path, string $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+
+            public function writeStream(string $path, $contents, League\Flysystem\Config $config): void
+            {
+                throw League\Flysystem\UnableToWriteFile::atLocation($path, 'the bucket is unreachable');
+            }
+        };
+
+        return new Illuminate\Filesystem\FilesystemAdapter(new League\Flysystem\Filesystem($adapter, $config), $adapter, $config);
+    });
     config([
-        'filesystems.disks.unwritable' => ['driver' => 'local', 'root' => $root, 'throw' => false],
-        'filesystems.default'          => 'unwritable',
+        'filesystems.disks.failing' => ['driver' => 'failing-writes', 'throw' => false],
+        'filesystems.default'       => 'failing',
     ]);
 
     $export = Export::factory()->create(['user_id' => $this->user->id, 'source' => 'users']);
 
-    try {
-        expect(fn () => (new GenerateExport($export))->handle(app(ExportRegistry::class)))
-            ->toThrow(RuntimeException::class, 'Could not write the export file');
+    expect(fn () => (new GenerateExport($export))->handle(app(ExportRegistry::class)))
+        ->toThrow(RuntimeException::class, 'Could not write the export file');
 
-        expect($export->refresh()->status)->toBe(Export::STATUS_FAILED);
-    } finally {
-        chmod($root.'/exports', 0755);
-        rmdir($root.'/exports');
-        rmdir($root);
-    }
+    expect($export->refresh()->status)->toBe(Export::STATUS_FAILED);
 });
 
 test('a failing source marks the export failed with the reason', function () {
@@ -273,6 +280,8 @@ test('a storage failure degrades to "not downloadable" instead of failing the re
 });
 
 test('a date is written as plain spreadsheet text, not a quoted JSON string', function () {
+    // Pinned: a project's own app.timezone would move the expected time.
+    config(['app.timezone' => 'UTC']);
     $path   = tempnam(sys_get_temp_dir(), 'csv');
     $writer = new Modules\Exports\Support\CsvWriter;
     $writer->open($path, ['Created']);
