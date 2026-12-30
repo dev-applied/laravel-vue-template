@@ -77,6 +77,14 @@ $user->createToken('claude-desktop')->plainTextToken;
 Config (`config/auth.php` → `mcp`, env-driven): `AUTH_MCP_ENABLED` (default
 true), `AUTH_MCP_PATH` (default `mcp`).
 
+**Browser origins.** Since laravel/mcp 1.2, `/mcp` answers 403 to a request
+whose `Origin` header names another site. Requests with no `Origin` header
+(desktop and command-line MCP clients) are unaffected, and so are the app's own
+`APP_URL` and localhost. A browser-based MCP client on another domain needs that
+domain listed in `mcp.allowed_origins`. The key is not in laravel/mcp's published
+config file, so run `php artisan vendor:publish --tag=mcp-config` and add
+`'allowed_origins' => ['https://client.example']` to `config/mcp.php`.
+
 ## OAuth 2.1 (optional layer)
 
 For MCP clients that speak OAuth instead of a pasted token, the module ships an

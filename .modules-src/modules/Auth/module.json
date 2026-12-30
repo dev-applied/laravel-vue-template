@@ -1,11 +1,11 @@
 {
     "name": "Auth",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "harvested_from": "laravel-vue-template (extracted from the kernel 2026-08-25)",
     "template_version_tested": "2026-08",
     "description": "Credential flows for the template: email + password login issuing Sanctum tokens, me / logout, impersonation, forgot + reset password, and the MCP server endpoint (auth:sanctum). Optionally layers Passport OAuth 2.1 for MCP clients that speak OAuth. Separately, optionally adds single sign-on \u2014 OIDC via Socialite, SAML 2.0 against an enterprise IdP, or both. Those are a different axis from `oauth`: `oauth` makes this app an OAuth SERVER for MCP clients, `sso` makes it a CLIENT of someone else's identity provider.",
     "composer_requires": [
-        "laravel/mcp:^0.9"
+        "laravel/mcp:^1.2.1"
     ],
     "options": {
         "auth": {
