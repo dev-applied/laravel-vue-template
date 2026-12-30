@@ -57,7 +57,7 @@ class CsvReader
                     $first  = false;
                 }
 
-                yield array_map(fn ($v): string => mb_trim((string) $v), $row);
+                yield array_map(fn ($v): string => mb_trim(self::utf8((string) $v)), $row);
 
                 if ($limit !== null && ++$count >= $limit) {
                     return;
@@ -66,5 +66,16 @@ class CsvReader
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * Excel's plain "CSV" on Windows is Windows-1252, not UTF-8. A cell such as
+     * "Café" then held bytes that are not UTF-8, and the upload answered 500
+     * ("Malformed UTF-8 characters") when its headers and sample went into
+     * JSON. Text that is already UTF-8 passes through untouched.
+     */
+    private static function utf8(string $value): string
+    {
+        return mb_check_encoding($value, 'UTF-8') ? $value : mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
     }
 }

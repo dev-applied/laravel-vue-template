@@ -137,6 +137,10 @@ export default defineComponent({
       useMessageStore().addSuccess("Import started.")
       await this.$router.push(this.$routeTo(this.ROUTES.IMPORTS))
     },
+    /** "1 row", "3 rows": the Preview step said "1 rows". */
+    rowCount(n: number): string {
+      return `${n} ${n === 1 ? "row" : "rows"}`
+    },
     resetUpload() {
       this.importId = null
       this.dryRun   = null
@@ -213,6 +217,7 @@ export default defineComponent({
           />
           <v-btn
             color="primary"
+            class="mt-2"
             :disabled="!file || !targetKey"
             :loading="uploading"
             @click="upload"
@@ -290,7 +295,7 @@ export default defineComponent({
               color="info"
               label
             >
-              {{ dryRun.total }} rows
+              {{ rowCount(dryRun.total) }}
             </v-chip>
             <v-chip
               color="success"
@@ -312,7 +317,7 @@ export default defineComponent({
             variant="tonal"
             class="mb-3"
           >
-            Failing rows are skipped — the rest still import.
+            Failing rows are skipped. The rest still import.
           </v-alert>
 
           <v-table
@@ -338,8 +343,8 @@ export default defineComponent({
 
       <template #step-4>
         <p class="text-body-medium">
-          Ready to import {{ dryRun?.imported ?? 0 }} rows. Press
-          <strong>Start import</strong> to begin — it runs in the background and
+          Ready to import {{ rowCount(dryRun?.imported ?? 0) }}. Press
+          <strong>Start import</strong> to begin. It runs in the background and
           appears in your import history.
         </p>
       </template>

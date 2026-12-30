@@ -137,6 +137,38 @@ test('an unregistered target is rejected', function () {
         ->assertJsonValidationErrors(['target']);
 });
 
+test('a file that is not csv inside is refused in words that make sense for a .csv name', function () {
+    // The check reads the contents, so an image renamed to .csv fails it. The
+    // default message ("must be a file of type: csv, txt") read as wrong for a
+    // file whose name plainly ends in .csv.
+    // The fake's type comes from its third argument, as a real upload's comes
+    // from its contents.
+    $image = UploadedFile::fake()->create('people.csv', 10, 'image/png');
+
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/imports', ['target' => 'people', 'file' => $image])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.file.0', 'This file is not CSV or plain text inside. Save it from your spreadsheet as CSV and choose it again.');
+});
+
+test('a csv saved as Windows-1252 imports its accents instead of failing', function () {
+    // Excel's plain "CSV" on Windows. "Caf\xE9" is "Café" in Windows-1252 and
+    // not valid UTF-8, which made the upload answer 500.
+    $csv = uploadCsv("first_name,email\nCaf\xE9,cafe@example.com\n");
+
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/imports', ['target' => 'people', 'file' => $csv])
+        ->assertCreated()
+        ->assertJsonPath('sample.0.0', 'Café');
+
+    // The job reads the file again, so the conversion has to hold there too.
+    $import = DataImport::query()->latest('id')->first();
+    $import->update(['mapping' => ['first_name' => 'first_name', 'email' => 'email']]);
+    (new ProcessImport($import))->handle(app(ImportRegistry::class));
+
+    expect(importedRows()[0]['first_name'] ?? null)->toBe('Café');
+});
+
 test('a dry run reports what would happen and writes nothing', function () {
     $csv    = "First name,Email\nAda,ada@example.com\nBad,not-an-email\n";
     $import = uploadAndGet($this, $csv);
