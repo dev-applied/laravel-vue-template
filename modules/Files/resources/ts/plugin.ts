@@ -1,5 +1,5 @@
 import {type App} from "vue"
-import {downloadFile, fileUrl, formatFileSize} from "@modules/Files/resources/ts/file"
+import {downloadFile, fileLink, formatFileSize, openFile} from "@modules/Files/resources/ts/file"
 
 /**
  * Module plugin — picked up by the modules plugin glob in
@@ -9,7 +9,8 @@ import {downloadFile, fileUrl, formatFileSize} from "@modules/Files/resources/ts
  */
 export default function (app: App): void {
   app.config.globalProperties.$file = {
-    url: fileUrl,
+    link: fileLink,
+    open: openFile,
     download: downloadFile,
     formatFileSize: formatFileSize,
   }

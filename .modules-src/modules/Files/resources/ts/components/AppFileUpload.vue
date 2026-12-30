@@ -31,23 +31,22 @@
       v-if="internalFile && internalFile.name"
       class="align-center font-weight-bold d-flex mb-6"
     >
-      <v-img
+      <app-file-image
         v-if="fileId && isImage"
+        :file-id="fileId"
         :rounded="props.previewCircle ? 'circle' : undefined"
-        :src="$file.url(fileId, 'thumbnail')"
         :style="`max-width: ${props.width}px;`"
         :width="props.width"
         class="mr-4"
       />
-      <a
+      <app-file-link
         v-if="!isImage"
-        :href="$file.url(internalFile.id)"
+        :file-id="internalFile.id"
         class="text-primary text-decoration-none"
-        target="_blank"
         title="View File"
       >
         File: {{ internalFile.name }} ({{ size(internalFile) }})
-      </a>
+      </app-file-link>
       <span v-else>
         File: {{ internalFile.name }}
       </span>
@@ -72,6 +71,8 @@
 <script lang='ts' setup>
 import {useFileDialog} from "@vueuse/core"
 import useHttp from "@/composables/useHttp"
+import AppFileImage from "@modules/Files/resources/ts/components/AppFileImage.vue"
+import AppFileLink from "@modules/Files/resources/ts/components/AppFileLink.vue"
 import {computed, type PropType, ref, watch} from "vue"
 
 const fileId = defineModel<number | undefined | null>()

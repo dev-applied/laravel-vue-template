@@ -11,12 +11,13 @@
  * in shims.d.ts next door.
  */
 
-import type {downloadFile, fileUrl, formatFileSize} from "@modules/Files/resources/ts/file"
+import type {downloadFile, fileLink, formatFileSize, openFile} from "@modules/Files/resources/ts/file"
 
 declare module "@vue/runtime-core" {
   interface ComponentCustomProperties {
     $file: {
-      url: typeof fileUrl
+      link: typeof fileLink
+      open: typeof openFile
       download: typeof downloadFile
       formatFileSize: typeof formatFileSize
     }

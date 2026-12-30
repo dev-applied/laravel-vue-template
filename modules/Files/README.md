@@ -27,8 +27,10 @@ them.
 | --- | --- |
 | `POST /api/v1/files` | Upload (local variant). |
 | `GET /api/v1/files/meta/{file}` | JSON metadata — the only pollable one, which is why it exists separately. |
+| `GET /api/v1/files/link/{file}/{size?}` | Issues a signed link: `{url, expires_in}`, in seconds. See "Links to files". |
+| `GET /api/v1/files/signed/{file}/{size}` | What that link points at. Needs a valid signature, not a sign-in. Redirect to a temporary URL, or stream. |
 | `GET /api/v1/files/view/{file}` | Redirect to a temporary URL, or stream. |
-| `GET /api/v1/files/download/{file}/{size?}` | Same, as an attachment. |
+| `GET /api/v1/files/download/{file}/{size?}` | The file as an attachment, always sent by the app. A redirect to a bucket would break `$file.download`, which is an XHR. |
 | `GET /api/v1/files/{file}/{size?}` | Greedy catch-all; registered LAST on purpose. |
 | `DELETE /api/v1/files/{file}` | Deletes the row **and the stored bytes**. |
 | `POST /api/v1/files/generate-presigned-url` | s3-presigned only. |
@@ -90,20 +92,61 @@ Details worth knowing:
 - **`process` is gated too.** It was the same bare bind, and it runs real image
   processing on demand.
 
+- **A signed link is checked when it is issued, not when it is opened.** Taking
+  somebody's access away, or signing them out, does not cancel a link they
+  already have. It stops working when it expires.
+
 Tests that create files with a factory must set the owner —
 `File::factory()->create(['created_by_id' => $user->id])` — because a row built
 outside a request records no uploader.
+
+## Links to files
+
+`<img src>` and `<a href>` cannot send an `Authorization` header, so a page
+asks for a signed link first. `GET /files/link/{file}/{size}` runs the
+`FileAccess` check and returns a URL that opens that one file at that one size,
+with no sign-in, for 30 minutes. A changed or expired URL is a `403`. The API
+token never goes into a URL.
+
+Set the lifetime with `FILES_LINK_MINUTES` in `.env`, or `link_minutes` in a
+published `config/files.php`.
+
+In a template, use a component. Both take a file id and replace a link that has
+run out, so a page left open for hours keeps working:
+
+```vue
+<AppFileImage :file-id="photo.id" image-size="medium" width="300" />
+<AppFileLink :file-id="contract.id">{{ contract.name }}</AppFileLink>
+<AppFileLink :file-id="contract.id" button icon="open_in_new" />
+```
+
+`AppFileImage` takes every `v-img` prop except `src`. `image-size` is
+`thumbnail` (the default), `medium`, `large` or `original`. A picture that
+cannot be loaded shows a broken-picture icon in its place.
+
+In code, `$file.open(id)` opens a file in a new tab and `$file.download(id,
+size)` saves it. `$file.link(id, size)` resolves to a bare link for anything
+else that takes a URL. Do not store that link: it expires.
+
+**Upgrading from 0.1.0:** `$file.url(id, size)` and `fileUrl()` are gone. They
+put the API token in a `?token=` parameter that nothing read, so every link was
+a `401`. Replace `<v-img :src="$file.url(id)">` with `<AppFileImage
+:file-id="id">`, and `<a :href="$file.url(id)">` with `<AppFileLink
+:file-id="id">`.
 
 ## Frontend
 
 | Piece | Use |
 | --- | --- |
+| `AppFileImage` | A stored picture, by file id. |
+| `AppFileLink` | A link or button that opens a stored file, by file id. |
 | `AppFileUpload` | A form field. Emits the created file. |
 | `AppFileDropzone` | Drag-and-drop, multiple files, progress. |
 | `AppFileUploadBtn` | The button-only variant. |
 | `AppLightBoxImage` | Click-to-enlarge. |
 | `useFileUpload` | The composable underneath all of them — `onProgress`, `folderId`. |
-| `useFile` / `$file` | Resolve a file's URLs by size. |
+| `useFileLink` | The composable under `AppFileImage` and `AppFileLink`: a signed link as a ref. |
+| `useFile` / `$file` | `link`, `open`, `download` and `formatFileSize`. |
 
 Two `.d.ts` files, and the split is deliberate: `types.d.ts` is a MODULE file (it
 has a top-level import) because augmenting `ComponentCustomProperties` requires

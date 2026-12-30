@@ -13,6 +13,8 @@ class ModuleServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/config/files.php', 'files');
+
         // Nothing is refused by default — see FileScanner. Bind a real
         // scanner the moment the project accepts files from anyone it does
         // not already trust.

@@ -17,7 +17,7 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 - [x] **Small fixes from the walks.** No "/255" counters, item actions only for the owner, Button link must be a link, no toast repeating a field error, toasts bottom left on wide screens, plain Audience hint, root URL goes to the dashboard, the items search survives an edit, announcements show their start date: 2026-12-28
 - [x] **Older walk problems and a module audit.** Plain wording, lock states, dates, Owner typing, unsaved-edit guard, controls that cannot work hidden: 2026-12-29
 - [~] **Template module copies match the modules repo.** `.modules-src` and installed copies refreshed; the drift kept modules CI red. `chore/refresh-module-copies`
-- [ ] **File images and links use server-signed URLs.** Nothing reads the `?token=` file links carry, so every thumbnail and preview fails.
+- [~] **File images and links use server-signed URLs.** Nothing read the `?token=` file links carried, so every thumbnail and preview failed. A page now asks for a 30 minute signed link and replaces it before it runs out. `fix/files-signed-urls`
 - [ ] **Checklist rules and photos.** Server enforces who may answer; a photo saves on upload; answers fit a phone.
 - [ ] **Import wizard steps.** Next needs a file; one row of Previous/Next.
 - [ ] **A screen to create and edit forms.** FormBuilder has the API and no UI.

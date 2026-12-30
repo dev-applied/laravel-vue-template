@@ -1,6 +1,6 @@
 {
     "name": "Files",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "harvested_from": "laravel-vue-template (extracted from the kernel 2026-08-24)",
     "template_version_tested": "2026-08",
     "description": "File uploads with generated image variants, signed view/download, and the Vue half that drives them (upload field, dropzone, upload button, lightbox, and the $file global). Storage option: direct multipart upload to the app disk, or presigned PUT straight to S3 with asynchronous variant processing.",

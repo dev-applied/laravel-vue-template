@@ -71,8 +71,12 @@
             class="preview"
           >
             <v-img
-              v-if="file && file.type && file.type.includes('image/')"
-              :src="file.src ? file.src : $file.url(file.id)"
+              v-if="file.src && isImageFile(file)"
+              :src="file.src"
+            />
+            <AppFileImage
+              v-else-if="isImageFile(file)"
+              :file-id="file.id"
             />
             <svg
               v-if="file.name.split('.').pop() === 'xls'"
@@ -272,16 +276,16 @@
                   :data-file-id="file.id"
                   :file-id="file.id"
                 />
-                <v-btn
+                <AppFileLink
                   v-else
                   v-tooltip:bottom="'View File'"
-                  :href="$file.url(file.id)"
+                  :file-id="file.id"
+                  aria-label="Open this file in a new tab"
+                  button
                   class="preview-action"
                   color="primary"
                   icon="open_in_new"
-                  aria-label="Open this file in a new tab"
                   size="small"
-                  target="_blank"
                   variant="text"
                 />
               </div>
@@ -341,8 +345,10 @@ import {useFileDialog} from "@vueuse/core"
 import {$error} from "@/plugins/errorHandler"
 import MimeMatcher from 'mime-matcher'
 import {VForm} from "vuetify/components"
+import AppFileImage from "@modules/Files/resources/ts/components/AppFileImage.vue"
+import AppFileLink from "@modules/Files/resources/ts/components/AppFileLink.vue"
 import AppLightBoxImage from "@modules/Files/resources/ts/components/AppLightBoxImage.vue"
-import {fileUrl} from "@modules/Files/resources/ts/file"
+import {openFile} from "@modules/Files/resources/ts/file"
 import {$http} from "@/plugins/axios"
 import useFileUpload from "@modules/Files/resources/ts/composables/useFileUpload"
 
@@ -431,7 +437,7 @@ const handleFilePreviewClick = (file: DropzoneFile) => {
       if (lightboxBtn) lightboxBtn.click()
     }
   } else {
-    window.open(fileUrl(file.id), '_blank')
+    openFile(file.id)
   }
 }
 

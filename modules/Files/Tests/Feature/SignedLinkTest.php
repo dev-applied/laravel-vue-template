@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File as Disk;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Modules\Files\Models\File;
+
+/**
+ * An <img src> or <a href> cannot send an Authorization header, so the page
+ * asks for a signed link first (authenticated, authorized) and the browser
+ * loads that link with no credentials at all.
+ *
+ * The disk here is a real local one, not Storage::fake(): the fake registers a
+ * temporary-URL callback, so every read would redirect and no test would ever
+ * see the bytes.
+ */
+beforeEach(function () {
+    $this->root = storage_path('framework/testing/disks/signed-links-'.Str::random(12));
+
+    config(['filesystems.default' => 'local']);
+    Storage::set('local', Storage::build(['driver' => 'local', 'root' => $this->root]));
+
+    $this->owner = User::factory()->create();
+    $this->file  = File::factory()->create([
+        'created_by_id'    => $this->owner->id,
+        'disk'             => 'local',
+        'name'             => 'photo.jpg',
+        'path'             => 'uploads/photo/photo.jpg',
+        'responsive_paths' => [
+            'original'  => 'uploads/photo/photo.jpg',
+            'thumbnail' => 'uploads/photo/photo_thumbnail.jpg',
+        ],
+    ]);
+
+    Storage::disk('local')->put('uploads/photo/photo.jpg', 'original bytes');
+    Storage::disk('local')->put('uploads/photo/photo_thumbnail.jpg', 'thumbnail bytes');
+});
+
+afterEach(function () {
+    Disk::deleteDirectory($this->root);
+});
+
+/** Ask for a link as $user, then forget them: the next request is anonymous. */
+function signedLink(User $user, File $file, string $size = 'thumbnail'): string
+{
+    $url = test()->actingAs($user, 'sanctum')
+        ->getJson("/api/v1/files/link/{$file->id}/{$size}")
+        ->assertOk()
+        ->json('url');
+
+    app('auth')->forgetGuards();
+
+    return $url;
+}
+
+test('a signed link serves the requested size with no authorization header', function () {
+    $response = $this->get(signedLink($this->owner, $this->file));
+
+    $this->assertGuest('sanctum');
+    $response->assertOk();
+    expect($response->streamedContent())->toBe('thumbnail bytes');
+
+    $original = $this->get(signedLink($this->owner, $this->file, 'original'));
+    expect($original->streamedContent())->toBe('original bytes');
+});
+
+test('a link lasts thirty minutes unless the project changes files.link_minutes', function () {
+    $this->freezeSecond();
+
+    $this->actingAs($this->owner, 'sanctum')
+        ->getJson("/api/v1/files/link/{$this->file->id}/thumbnail")
+        ->assertOk()
+        ->assertJsonPath('expires_in', 1800);
+
+    config(['files.link_minutes' => 1]);
+
+    $response = $this->actingAs($this->owner, 'sanctum')
+        ->getJson("/api/v1/files/link/{$this->file->id}/thumbnail")
+        ->assertOk()
+        ->assertJsonPath('expires_in', 60);
+
+    parse_str((string) parse_url($response->json('url'), PHP_URL_QUERY), $query);
+    expect((int) $query['expires'])->toBe(now()->addMinute()->getTimestamp());
+});
+
+test('an expired link is refused', function () {
+    $url = signedLink($this->owner, $this->file);
+
+    $this->travel(29)->minutes();
+    $this->get($url)->assertOk();
+
+    $this->travel(2)->minutes();
+    $this->get($url)->assertForbidden();
+});
+
+test('a tampered link is refused', function () {
+    $url   = signedLink($this->owner, $this->file);
+    $other = File::factory()->create(['created_by_id' => $this->owner->id, 'disk' => 'local', 'path' => 'uploads/photo/photo.jpg']);
+
+    $this->get($url)->assertOk();
+
+    // Another file, another size, a later expiry, no signature at all.
+    $this->get(str_replace("/signed/{$this->file->id}/", "/signed/{$other->id}/", $url))->assertForbidden();
+    $this->get(str_replace('/thumbnail?', '/original?', $url))->assertForbidden();
+    $this->get(preg_replace('/expires=\d+/', 'expires='.now()->addYear()->getTimestamp(), $url))->assertForbidden();
+    $this->get(Str::before($url, '?'))->assertForbidden();
+});
+
+test('a refused link answers the same for a real id and a missing one', function () {
+    // Route-model binding runs before the signature check, so a bound {file}
+    // answered 404 for a missing id and 403 for a real one: anybody, signed in
+    // or not, could count the files. Ids are sequential.
+    $real    = $this->get("/api/v1/files/signed/{$this->file->id}/thumbnail?signature=nope");
+    $missing = $this->get('/api/v1/files/signed/999999/thumbnail?signature=nope');
+
+    expect($real->status())->toBe(403)
+        ->and($missing->status())->toBe(403);
+});
+
+test('a link to a file that has since been deleted is a 404', function () {
+    $url = signedLink($this->owner, $this->file);
+    $this->file->delete();
+
+    $this->get($url)->assertNotFound();
+});
+
+test('no link is issued for a file the user cannot view', function () {
+    $path = "/api/v1/files/link/{$this->file->id}/thumbnail";
+
+    // The owner first, so a 404 below means refused rather than no such route.
+    $this->actingAs($this->owner, 'sanctum')->getJson($path)->assertOk();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->getJson($path)
+        ->assertNotFound()
+        ->assertJsonMissingPath('url');
+});
+
+test('no link is issued to a guest', function () {
+    $this->getJson("/api/v1/files/link/{$this->file->id}/thumbnail")->assertUnauthorized();
+});
+
+test('an api token in the query string opens nothing', function () {
+    // How every file link used to be built. Nothing ever read the token, and
+    // nothing may start to: a URL ends up in logs, history and referrers.
+    $token = $this->owner->createToken('test')->plainTextToken;
+
+    $this->withToken($token)->getJson("/api/v1/files/meta/{$this->file->id}")->assertOk();
+    app('auth')->forgetGuards();
+    $this->flushHeaders();
+
+    $id    = $this->file->id;
+    $query = '?token='.urlencode($token);
+
+    foreach (["download/{$id}/thumbnail", "view/{$id}", "link/{$id}/thumbnail", "{$id}/thumbnail"] as $path) {
+        $this->getJson("/api/v1/files/{$path}{$query}")->assertUnauthorized();
+    }
+
+    $this->getJson("/api/v1/files/signed/{$id}/thumbnail{$query}")->assertForbidden();
+});
+
+test('on s3 a signed link redirects to a temporary bucket url', function () {
+    // Signing a bucket URL is local arithmetic, so the real driver runs here
+    // with made-up keys and no network.
+    config(['filesystems.disks.s3' => [
+        'driver' => 's3', 'key' => 'key', 'secret' => 'secret', 'region' => 'us-east-1', 'bucket' => 'client-files',
+    ]]);
+    Storage::forgetDisk('s3');
+    $this->file->update(['disk' => 's3']);
+
+    $location = $this->get(signedLink($this->owner, $this->file))
+        ->assertRedirect()
+        ->headers->get('Location');
+
+    expect($location)->toContain('client-files')
+        ->toContain('photo_thumbnail.jpg')
+        ->toContain('X-Amz-Signature=');
+})->skip(
+    // module:add installs the S3 driver only for the s3-presigned variant.
+    fn () => ! class_exists(League\Flysystem\AwsS3V3\AwsS3V3Adapter::class),
+    'league/flysystem-aws-s3-v3 is required to sign a bucket URL'
+);
+
+test('a download is sent by the app itself, even from a disk with temporary urls', function () {
+    // downloadFile() reads this response with an XHR. Redirected to a bucket,
+    // that XHR needs a CORS rule and an exposed Content-Disposition header, and
+    // without them it fails after the file was already allowed.
+    Storage::fake('local');
+    Storage::disk('local')->put('uploads/photo/photo.jpg', 'original bytes');
+    expect(Storage::disk('local')->providesTemporaryUrls())->toBeTrue();
+
+    $response = $this->actingAs($this->owner, 'sanctum')
+        ->get("/api/v1/files/download/{$this->file->id}/original")
+        ->assertOk()
+        ->assertDownload('photo.jpg');
+
+    expect($response->streamedContent())->toBe('original bytes');
+});
+
+test('an uploaded file can be opened through a signed link', function () {
+    $id = $this->actingAs($this->owner, 'sanctum')
+        ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('notes.txt', 1, 'text/plain')])
+        ->assertOk()
+        ->json('file.id');
+
+    $this->get(signedLink($this->owner, File::query()->findOrFail($id), 'original'))
+        ->assertOk()
+        ->assertDownload('notes.txt');
+});

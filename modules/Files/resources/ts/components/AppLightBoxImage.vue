@@ -1,15 +1,17 @@
 <template>
-  <app-dialog
+  <!-- v-dialog, not the kernel's AppDialog: AppDialog drops a default slot, so
+       the lightbox opened as an empty backdrop. -->
+  <v-dialog
     v-model="proxy"
     fullscreen
   >
     <template #activator="{props}">
       <v-hover>
         <template #default="{ isHovering, props: hoverProps }">
-          <v-img
+          <AppFileImage
             v-if="fileId"
             class="module-clickable"
-            :src="$file.url(fileId)"
+            :file-id="fileId"
             position="top center"
             v-bind="mergeProps(props, $attrs, hoverProps)"
           >
@@ -33,7 +35,7 @@
                 />
               </v-row>
             </template>
-          </v-img>
+          </AppFileImage>
         </template>
       </v-hover>
     </template>
@@ -42,7 +44,7 @@
         class="flex flex-column justify-center"
         color="surface-variant"
       >
-        <v-card-title>
+        <v-card-title class="d-flex">
           <v-spacer />
           <v-icon
             color="on-surface-variant"
@@ -53,10 +55,12 @@
         </v-card-title>
         <v-card-text class="module-lightbox-stage">
           <!-- Guarded like the thumbnail above. fileId is optional, and without
-               this the open dialog asked for /files/view/undefined. -->
-          <v-img
+               this the open dialog asked for /files/view/undefined. `large`,
+               because the thumbnail is 250px and this fills the screen. -->
+          <AppFileImage
             v-if="fileId"
-            :src="$file.url(fileId)"
+            :file-id="fileId"
+            image-size="large"
             max-height="calc(100vh - 75px)"
           >
             <template #placeholder>
@@ -71,15 +75,15 @@
                 />
               </v-row>
             </template>
-          </v-img>
+          </AppFileImage>
         </v-card-text>
       </v-card>
     </template>
-  </app-dialog>
+  </v-dialog>
 </template>
 
 <script lang="ts" setup>
-import AppDialog from "@/components/AppDialog.vue"
+import AppFileImage from "@modules/Files/resources/ts/components/AppFileImage.vue"
 import {useProxiedModel} from "@/composables/useProxy"
 import {mergeProps} from "vue"
 

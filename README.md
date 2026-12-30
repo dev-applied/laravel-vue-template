@@ -64,9 +64,9 @@ After cloning this template into a new project directory:
 **Component library** (`resources/ts/components/`):
 `AppDialog`, `AppListTable`, `AppPaginationTable`, `AppTable`, `AppLoader`, `AppMessages`, `AppPasswordValidation`, `AppServerValidationForm`, `UpdateDetector`, plus form fields: `AppAddressField`, `AppAutoComplete` (own folder), `AppCombobox`, `AppDateInput`, `AppMaskField`.
 
-The file components — `AppFileUpload`, `AppFileUploadBtn`, `AppFileDropzone`, `AppLightBoxImage` — moved into `modules/Files`. Run `php artisan module:add Files` to get them.
+The file components (`AppFileUpload`, `AppFileUploadBtn`, `AppFileDropzone`, `AppLightBoxImage`, `AppFileImage`, `AppFileLink`) moved into `modules/Files`. Run `php artisan module:add Files` to get them.
 
-**Composables** (`resources/ts/composables/`): `useAuth`, `useHttp`, `usePaginationData`, `useProxy`, `useRoute`, `useTime`, `useValidators`. (`useFile` / `useFileUpload` ship with `modules/Files`.)
+**Composables** (`resources/ts/composables/`): `useAuth`, `useHttp`, `usePaginationData`, `useProxy`, `useRoute`, `useTime`, `useValidators`. (`useFile` / `useFileUpload` / `useFileLink` ship with `modules/Files`.)
 
 **Plugins** (`resources/ts/plugins/`): `auth`, `axios`, `backButton`, `breadcrumbs`, `confirm`, `errorHandler`, `file`, `routeTo`, `versioning`, `vuetify`. Plugins register `this.$auth`, `this.$http`, `this.$error`, `this.$routeTo`, etc. as global properties — pages use the Options API style throughout.
 
