@@ -8,6 +8,11 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 
 **Legend:** `- [x]` done (+ `— YYYY-MM-DD`) · `- [~]` in progress (+ `branch` / `worktree`) · `- [ ]` queued · `- [!]` blocked (+ reason). One status per line — never in prose, never mixed in one bullet. **Concepts with a `[~]` leaf sort to the top** — that's where a parallel session looks for what's hot, and the `branch` / `worktree` on each `[~]` leaf is how it avoids collisions.
 
+## Dependencies with no known advisories
+
+- [~] **Every Composer dependency updated.** `composer audit` listed 109 advisories across 23 packages, one critical. Composer refused to install laravel/mcp 0.9 because of them, which failed every Auth job in modules CI. laravel/mcp now `^1.2.1`. `chore/dependency-security-update`
+- [ ] **npm dependencies.** `npm audit` lists 32 advisories (4 critical, 9 high), including axios, vite and vitest.
+
 ## Form errors wait for the user
 
 - [x] **`AppServerValidationForm` defaults to `validate-on="invalid-input"`, not `eager`.** `eager` painted every required field red on load and again on every dialog reopen. The Users and Announcements dialogs swap the `blur` they used to get around it for an explicit `invalid-input` (also in `.modules-src/` and dev-applied/laravel-vue-modules): 2026-12-28
