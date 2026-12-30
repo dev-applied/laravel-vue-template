@@ -7,6 +7,7 @@ namespace Modules\FormBuilder\Models;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\FormBuilder\Support\FieldType;
 
 class FormSubmission extends Model
 {
@@ -36,7 +37,10 @@ class FormSubmission extends Model
      * would otherwise relabel every answer already collected — someone who
      * answered "Yes" to one question appears to have answered a different one.
      *
-     * @return list<array{key: string, label: string, value: mixed}>
+     * `value` is what was stored; `display` is that answer in words, using the
+     * choices as they read when it was given.
+     *
+     * @return list<array{key: string, label: string, type: string, value: mixed, display: ?string}>
      */
     public function labelled(): array
     {
@@ -49,10 +53,14 @@ class FormSubmission extends Model
                 continue;
             }
 
+            $value = $this->answers[$key] ?? null;
+
             $out[] = [
-                'key'   => $key,
-                'label' => $field['label'] ?? $key,
-                'value' => $this->answers[$key] ?? null,
+                'key'     => $key,
+                'label'   => $field['label'] ?? $key,
+                'type'    => $field['type'] ?? FieldType::TEXT,
+                'value'   => $value,
+                'display' => FieldType::display($field, $value),
             ];
         }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 import {defineComponent} from "vue"
-import AppFormField from "@modules/FormBuilder/resources/ts/components/AppFormField.vue"
+import AppEmptyState from "@/components/AppEmptyState.vue"
+import AppFormBody from "@modules/FormBuilder/resources/ts/components/AppFormBody.vue"
 import useForm from "@modules/FormBuilder/resources/ts/composables/useForm"
 
 /**
@@ -10,7 +11,7 @@ import useForm from "@modules/FormBuilder/resources/ts/composables/useForm"
  */
 export default defineComponent({
   name: "AppRenderedForm",
-  components: {AppFormField},
+  components: {AppEmptyState, AppFormBody},
   props: {
     slug:      {type: String, required: true},
     showTitle: {type: Boolean, default: true},
@@ -24,7 +25,17 @@ export default defineComponent({
   },
   methods: {
     async send() {
-      if (await this.submit()) this.$emit('submitted')
+      if (await this.submit()) {
+        this.$emit('submitted')
+        return
+      }
+
+      // The first field with a problem may be above the screen, where turning
+      // red shows nobody anything. Focus also has a screen reader read it out.
+      await this.$nextTick()
+      ;(this.$el as HTMLElement).querySelector<HTMLElement>(
+        '.v-input--error input:not([type="hidden"]), .v-input--error textarea',
+      )?.focus()
     },
   },
 })
@@ -37,6 +48,33 @@ export default defineComponent({
       type="article, actions"
     />
 
+    <!-- One answer for a draft, a closed form, a wrong address and a form that
+         needs a sign-in. The server will not say which, so that nobody can
+         find out what forms exist by trying addresses. -->
+    <AppEmptyState
+      v-else-if="failure?.gone"
+      icon="search_off"
+      title="This form is not available"
+      description="It may have closed, or only people who are signed in can open it. If you were sent a link to it, sign in and try again."
+    />
+
+    <AppEmptyState
+      v-else-if="failure"
+      icon="error_outline"
+      title="This form could not be loaded"
+      :description="failure.message"
+    >
+      <template #actions>
+        <v-btn
+          color="primary"
+          variant="flat"
+          @click="load"
+        >
+          Try again
+        </v-btn>
+      </template>
+    </AppEmptyState>
+
     <v-alert
       v-else-if="submitted"
       type="success"
@@ -45,50 +83,17 @@ export default defineComponent({
       {{ message }}
     </v-alert>
 
-    <template v-else-if="form">
-      <div
-        v-if="showTitle"
-        class="mb-4"
-      >
-        <h1 class="text-headline-small">
-          {{ form.name }}
-        </h1>
-        <p
-          v-if="form.description"
-          class="text-body-medium text-medium-emphasis mt-1"
-        >
-          {{ form.description }}
-        </p>
-      </div>
-
-      <!--
-        A plain v-form. AppServerValidationForm OWNS the request — endpoint,
-        method and data are required props — and useFormSubmission's submit()
-        already posts the answers and surfaces the field errors. Passing it
-        :loading/@submit (neither of which it declares) meant it made no request
-        at all, and put this form's only Submit button in a #actions slot the
-        component does not have, so nothing rendered it.
-      -->
-      <v-form @submit.prevent="send">
-        <AppFormField
-          v-for="field in fields"
-          :key="field.key"
-          v-model="answers[field.key]"
-          class="mb-3"
-          :field="field"
-        />
-
-        <div class="d-flex justify-end mt-4">
-          <v-btn
-            color="primary"
-            :loading="submitting"
-            type="submit"
-            variant="flat"
-          >
-            Submit
-          </v-btn>
-        </div>
-      </v-form>
-    </template>
+    <AppFormBody
+      v-else-if="form"
+      :answers="answers"
+      :description="form.description"
+      :errors="errors"
+      :fields="fields"
+      :name="form.name"
+      :show-title="showTitle"
+      :submitting="submitting"
+      @answer="setAnswer"
+      @submit="send"
+    />
   </div>
 </template>

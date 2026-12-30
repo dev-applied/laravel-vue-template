@@ -1,7 +1,9 @@
 <script lang="ts">
-import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
+import AppPageHeader from "@/components/AppPageHeader.vue"
+import AppPaginationTable from "@/components/AppPaginationTable.vue"
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 
 interface FormRow {
@@ -12,29 +14,36 @@ interface FormRow {
 
 export default defineComponent({
   name: "FormsPage",
-  components: {AppPageHeader, AppEmptyState, AppTimeAgo},
+  components: {AppEmptyState, AppPageHeader, AppPaginationTable, AppStatusBadge, AppTimeAgo},
   data() {
     return {
-      forms: [] as FormRow[],
-      loading: false,
-      forbidden: false,
+      // Whether this user may manage forms, from a one-row probe on load. null
+      // until it answers, so nothing flashes for someone who is refused.
+      forbidden: null as boolean | null,
+      STATUS_MAP: {
+        draft:  {color: "",        icon: "edit_note",    label: "Draft"},
+        closed: {color: "warning", icon: "event_busy",   label: "Closed"},
+        live:   {color: "success", icon: "check_circle", label: "Live"},
+        public: {color: "success", icon: "public",       label: "Live · public"},
+      },
+      headers: [
+        {title: "Form",      key: "name",              sortable: true},
+        {title: "Status",    key: "status",            sortable: false},
+        {title: "Responses", key: "submissions_count", sortable: false},
+        {title: "Created",   key: "created_at",        sortable: true},
+        {title: "",          key: "actions",           sortable: false, align: "end" as const, width: 190, nowrap: true},
+      ],
     }
   },
   async created() {
-    await this.load()
+    // AppPaginationTable shows a refusal as raw server text and has no error
+    // event, so ask once here.
+    const response = await this.$http.get("/forms", {params: {itemsPerPage: 1}}).catch(e => e)
+    this.forbidden = response.status === 403
   },
   methods: {
-    async load() {
-      this.loading = true
-      const response = await this.$http.get("/forms").catch(e => e)
-      this.loading = false
-      // A 403 means this user may not see the page. Say so instead of
-      // showing "nothing here yet" under an "unauthorized" toast.
-      this.forbidden = response.status === 403
-      if (this.forbidden) return
-      if (this.$error(response.status, response.data?.message)) return
-
-      this.forms = response.data.data
+    async reload(resetPage = true) {
+      await (this.$refs.table as InstanceType<typeof AppPaginationTable> | undefined)?.reload(resetPage)
     },
     async togglePublished(form: FormRow) {
       const response = await this.$http
@@ -42,24 +51,36 @@ export default defineComponent({
         .catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
 
-      await this.load()
+      await this.reload(false)
     },
     async destroy(form: FormRow) {
       const warning = form.submissions_count
-        ? `This will also delete ${form.submissions_count} response(s).`
+        ? `This will also delete ${this.responseCount(form)}.`
         : "This cannot be undone."
 
-      if (!await this.$confirm("Delete form?", warning, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
+      if (!await this.$confirm(`Delete ${form.name}?`, warning, "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
       const response = await this.$http.delete(`/forms/${form.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
 
-      await this.load()
+      await this.reload()
     },
-    state(form: FormRow): {text: string, color: string} {
-      if (!form.is_published) return {text: "Draft", color: "default"}
-      if (form.closes_at && new Date(form.closes_at) < new Date()) return {text: "Closed", color: "warning"}
-      return {text: form.is_public ? "Live · public" : "Live", color: "success"}
+    responseCount(form: FormRow): string {
+      return `${form.submissions_count} ${form.submissions_count === 1 ? "response" : "responses"}`
+    },
+    status(form: FormRow): "draft" | "closed" | "live" | "public" {
+      if (!form.is_published) return "draft"
+      if (form.closes_at && new Date(form.closes_at) < new Date()) return "closed"
+      return form.is_public ? "public" : "live"
+    },
+    isOpen(form: FormRow): boolean {
+      return ["live", "public"].includes(this.status(form))
+    },
+    edit(form: FormRow) {
+      this.$router.push(this.$routeTo(this.ROUTES.FORM_EDIT, {id: String(form.id)}))
+    },
+    onRowClick(_event: PointerEvent, {item}: {item: FormRow}) {
+      this.edit(item)
     },
   },
 })
@@ -67,78 +88,140 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <AppPageHeader title="Forms" />
-
-    <v-card>
-      <v-progress-linear
-        v-show="loading"
-        indeterminate
-      />
-
-      <v-list
-        v-if="forms.length"
-        lines="two"
+    <AppPageHeader title="Forms">
+      <template
+        v-if="forbidden === false"
+        #actions
       >
-        <v-list-item
-          v-for="form in forms"
-          :key="form.id"
-          :title="form.name"
+        <v-btn
+          color="primary"
+          prepend-icon="add"
+          :to="$routeTo(ROUTES.FORM_CREATE)"
         >
-          <template #subtitle>
-            <span>/{{ form.slug }}</span>
-            <span> · created <AppTimeAgo :value="form.created_at" /></span>
-          </template>
+          New form
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
-          <template #append>
-            <div class="d-flex align-center ga-2">
-              <v-chip
-                density="comfortable"
-                prepend-icon="inbox"
-                size="small"
-                variant="tonal"
-              >
-                {{ form.submissions_count }}
-              </v-chip>
-              <v-chip
-                :color="state(form).color"
-                density="comfortable"
-                size="small"
-              >
-                {{ state(form).text }}
-              </v-chip>
-              <v-btn
-                :icon="form.is_published ? 'visibility_off' : 'send'"
-                :aria-label="form.is_published ? 'Unpublish form' : 'Publish form'"
-                size="small"
-                variant="text"
-                @click="togglePublished(form)"
-              />
-              <v-btn
-                color="error"
-                icon="delete_outline"
-                aria-label="Delete form"
-                size="small"
-                variant="text"
-                @click="destroy(form)"
-              />
-            </div>
-          </template>
-        </v-list-item>
-      </v-list>
-
+    <v-card v-if="forbidden">
       <AppEmptyState
-        v-else-if="!loading && forbidden"
         icon="lock"
         title="You cannot manage forms"
         description="Ask an administrator for access."
       />
-      <!-- For developers: fields are defined once and the renderer builds the form from them. -->
-      <AppEmptyState
-        v-else-if="!loading"
-        icon="dynamic_form"
-        description="Forms will be listed here once they are set up."
-        title="No forms yet"
-      />
     </v-card>
+
+    <!-- A paged table. It was a list of the first ten forms, and the eleventh
+         could not be reached. Under 600px each row stacks its columns. -->
+    <AppPaginationTable
+      v-else-if="forbidden === false"
+      ref="table"
+      endpoint="forms"
+      :headers="headers"
+      :items-per-page="25"
+      mobile-breakpoint="sm"
+      @click:row="onRowClick"
+    >
+      <template #[`item.name`]="{item}">
+        <div class="form-name">
+          <div>{{ item.name }}</div>
+          <div class="text-body-small text-medium-emphasis">
+            /forms/{{ item.slug }}
+          </div>
+        </div>
+      </template>
+
+      <template #[`item.status`]="{item}">
+        <AppStatusBadge
+          :map="STATUS_MAP"
+          :value="status(item)"
+        />
+      </template>
+
+      <template #[`item.submissions_count`]="{item}">
+        <v-btn
+          :aria-label="`Read ${responseCount(item)} to ${item.name}`"
+          prepend-icon="inbox"
+          size="small"
+          :to="$routeTo(ROUTES.FORM_RESPONSES, {id: String(item.id)})"
+          variant="text"
+          @click.stop
+        >
+          {{ item.submissions_count }}
+        </v-btn>
+      </template>
+
+      <template #[`item.created_at`]="{item}">
+        <AppTimeAgo :value="item.created_at" />
+      </template>
+
+      <template #[`item.actions`]="{item}">
+        <div class="d-flex justify-end flex-nowrap ga-1">
+          <!-- Only for a form that opens. A draft's address is a "not available" page. -->
+          <v-btn
+            v-if="isOpen(item)"
+            :aria-label="`Open ${item.name} in a new tab`"
+            icon="open_in_new"
+            size="small"
+            target="_blank"
+            title="Open"
+            :to="$routeTo(ROUTES.FORM_FILL, {slug: item.slug})"
+            variant="text"
+            @click.stop
+          />
+          <v-btn
+            :aria-label="`Edit ${item.name}`"
+            icon="edit"
+            size="small"
+            title="Edit"
+            :to="$routeTo(ROUTES.FORM_EDIT, {id: String(item.id)})"
+            variant="text"
+            @click.stop
+          />
+          <v-btn
+            :aria-label="item.is_published ? `Unpublish ${item.name}` : `Publish ${item.name}`"
+            :icon="item.is_published ? 'visibility_off' : 'send'"
+            size="small"
+            :title="item.is_published ? 'Unpublish' : 'Publish'"
+            variant="text"
+            @click.stop="togglePublished(item)"
+          />
+          <v-btn
+            :aria-label="`Delete ${item.name}`"
+            color="error"
+            icon="delete_outline"
+            size="small"
+            title="Delete"
+            variant="text"
+            @click.stop="destroy(item)"
+          />
+        </div>
+      </template>
+
+      <template #no-data>
+        <AppEmptyState
+          description="Build one, publish it, and send people the link."
+          icon="dynamic_form"
+          title="No forms yet"
+        >
+          <template #actions>
+            <v-btn
+              color="primary"
+              prepend-icon="add"
+              :to="$routeTo(ROUTES.FORM_CREATE)"
+              variant="flat"
+            >
+              New form
+            </v-btn>
+          </template>
+        </AppEmptyState>
+      </template>
+    </AppPaginationTable>
   </v-container>
 </template>
+
+<style lang="scss" scoped>
+.form-name {
+  overflow-wrap: anywhere;
+}
+</style>

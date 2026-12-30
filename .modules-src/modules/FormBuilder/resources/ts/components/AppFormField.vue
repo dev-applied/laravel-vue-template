@@ -8,6 +8,9 @@ import AppNumberInput from "@/components/fields/AppNumberInput.vue"
 import AppDateInput from "@/components/fields/AppDateInput.vue"
 import type {FormField} from "@modules/FormBuilder/resources/ts/composables/useForm"
 
+const HTML_ENTITIES: Record<string, string> = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => HTML_ENTITIES[c])
+
 /**
  * One declared field, rendered with the kernel's own field components.
  *
@@ -27,11 +30,21 @@ export default defineComponent({
       type: [String, Number, Boolean, Array] as PropType<FormAnswer>,
       default: null,
     },
+    errorMessages: {type: Array as PropType<string[]>, default: () => []},
   },
   emits: ['update:modelValue'],
   computed: {
     items(): {title: string, value: string}[] {
       return (this.field.options ?? []).map((o) => ({title: o.label, value: o.value}))
+    },
+    // AppTextField and AppNumberInput draw their messages with v-html. Help text
+    // and labels are written by whoever builds the form and read by the public,
+    // so markup in them has to arrive as text.
+    htmlSafeHelp(): string | undefined {
+      return this.field.help ? escapeHtml(this.field.help) : undefined
+    },
+    htmlSafeErrors(): string[] {
+      return this.errorMessages.map(escapeHtml)
     },
     // The server names errors `answers.<key>`, which is what
     // AppServerValidationForm matches on.
@@ -46,6 +59,7 @@ export default defineComponent({
   <div class="app-form-field">
     <AppTextarea
       v-if="field.type === 'textarea'"
+      :error-messages="errorMessages"
       :hint="field.help || undefined"
       :label="field.label"
       :model-value="modelValue"
@@ -62,7 +76,9 @@ export default defineComponent({
          FormAnswer union is otherwise offered to a numeric / date input. -->
     <AppNumberInput
       v-else-if="field.type === 'number'"
-      :hint="field.help || undefined"
+      :error-messages="htmlSafeErrors"
+      hide-details="auto"
+      :hint="htmlSafeHelp"
       :label="field.label"
       :max="field.max ?? undefined"
       :min="field.min ?? undefined"
@@ -75,6 +91,8 @@ export default defineComponent({
 
     <AppDateInput
       v-else-if="field.type === 'date'"
+      :error-messages="errorMessages"
+      hide-details="auto"
       :hint="field.help || undefined"
       :label="field.label"
       :model-value="(modelValue as string | null)"
@@ -87,6 +105,7 @@ export default defineComponent({
     <AppSelect
       v-else-if="field.type === 'select' || field.type === 'multiselect'"
       :chips="field.type === 'multiselect'"
+      :error-messages="errorMessages"
       :hint="field.help || undefined"
       :items="items"
       :label="field.label"
@@ -100,6 +119,8 @@ export default defineComponent({
 
     <div v-else-if="field.type === 'radio'">
       <v-radio-group
+        :error-messages="errorMessages"
+        hide-details="auto"
         :hint="field.help || undefined"
         :label="field.label"
         :model-value="modelValue"
@@ -118,6 +139,7 @@ export default defineComponent({
 
     <v-checkbox
       v-else-if="field.type === 'checkbox'"
+      :error-messages="errorMessages"
       hide-details="auto"
       :label="field.label"
       :messages="field.help || undefined"
@@ -128,7 +150,8 @@ export default defineComponent({
 
     <AppTextField
       v-else
-      :hint="field.help || undefined"
+      :error-messages="htmlSafeErrors"
+      :hint="htmlSafeHelp"
       :label="field.label"
       :model-value="modelValue"
       :name="fieldName"

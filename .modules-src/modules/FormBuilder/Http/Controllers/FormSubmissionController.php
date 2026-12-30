@@ -6,6 +6,7 @@ namespace Modules\FormBuilder\Http\Controllers;
 
 use App\Exceptions\AppException;
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -44,17 +45,22 @@ class FormSubmissionController extends Controller
         // Rules are built from the SERVER's copy of the schema. Trusting a
         // schema sent by the client would let anyone drop the `required` off a
         // field, or invent one.
-        $rules    = [];
-        $messages = [];
+        $rules      = [];
+        $messages   = [];
+        $attributes = [];
 
         foreach ($fields as $field) {
             $key = $field['key'];
 
             $rules['answers.'.$key]                = FieldType::rulesFor($field);
             $messages['answers.'.$key.'.required'] = ($field['label'] ?? $key).' is required.';
+            $messages['answers.'.$key.'.accepted'] = ($field['label'] ?? $key).' is required.';
+            // Every other message names the field too, and "answers.age_years"
+            // means nothing to the person filling it in.
+            $attributes['answers.'.$key] = $field['label'] ?? $key;
         }
 
-        $validated = Validator::make($request->all(), $rules, $messages)->validate();
+        $validated = Validator::make($request->all(), $rules, $messages, $attributes)->validate();
 
         // Only declared keys are kept. Anything else the client sent is
         // discarded rather than stored — a submissions export is read by
@@ -68,7 +74,7 @@ class FormSubmissionController extends Controller
 
         $submission = FormSubmission::create([
             'form_id' => $form->getKey(),
-            'user_id' => $request->user()?->getKey(),
+            'user_id' => $this->visitor($request)?->getKey(),
             'answers' => $answers,
             // Frozen at submit time. Editing the form afterwards must not
             // rewrite the meaning of answers already collected.
@@ -104,6 +110,18 @@ class FormSubmissionController extends Controller
         return response()->json($submissions);
     }
 
+    /**
+     * Whoever is signed in, if anyone. These routes sit outside `auth:sanctum`
+     * because a public form has to work signed out, and there `$request->user()`
+     * asks the default `web` guard, which never sees a bearer token. Everyone
+     * signed in to the app read as a guest: a non-public form was a 404 to all
+     * of them, and no response recorded who sent it.
+     */
+    private function visitor(Request $request): ?Authenticatable
+    {
+        return $request->user('sanctum');
+    }
+
     private function openForm(string $slug, Request $request): Form
     {
         $form = Form::query()->where('slug', $slug)->first();
@@ -127,7 +145,7 @@ class FormSubmissionController extends Controller
             throw $unavailable;
         }
 
-        if (! $form->is_public && $request->user() === null) {
+        if (! $form->is_public && $this->visitor($request) === null) {
             throw $unavailable;
         }
 

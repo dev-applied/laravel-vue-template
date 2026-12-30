@@ -347,3 +347,286 @@ test('an unanswered optional field is stored as null', function () {
     expect(FormSubmission::first()->answers)->toHaveKey('b')
         ->and(FormSubmission::first()->answers['b'])->toBeNull();
 });
+
+/**
+ * A real bearer token, not actingAs(). The app signs in with tokens, and
+ * actingAs() sets the default guard's user, so it passes even when the
+ * endpoint reads a guard no signed-in browser ever fills.
+ */
+function formBuilderToken(User $user): string
+{
+    return $user->createToken('test')->plainTextToken;
+}
+
+test('someone signed in with a token can open and submit a non-public form', function () {
+    Form::factory()->create(['slug' => 'internal']);
+    $token = formBuilderToken($this->user);
+
+    $this->withToken($token)->getJson('/api/v1/forms/internal/render')->assertOk();
+
+    $this->withToken($token)->postJson('/api/v1/forms/internal/submit', [
+        'answers' => ['full_name' => 'Jane', 'email' => 'jane@example.com'],
+    ])->assertCreated();
+
+    expect(FormSubmission::first()->user_id)->toBe($this->user->id);
+});
+
+test('schema problems are reported on the field they belong to', function () {
+    // The form page puts each message under the input it is about. One joined
+    // message with no field names could only be shown as a toast.
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', [
+            'name'   => 'Broken',
+            'schema' => [
+                ['label' => 'Fine', 'type' => 'text'],
+                ['label' => '', 'type' => 'text'],
+                ['label' => 'Pick', 'type' => 'select', 'options' => []],
+                ['label' => 'Pick', 'type' => 'radio', 'options' => [['value' => 'a', 'label' => 'A'], ['value' => 'b', 'label' => '']]],
+                ['key'   => 'Bad Key', 'label' => 'Key', 'type' => 'text'],
+                ['label' => 'Type', 'type' => 'hologram'],
+            ],
+        ])
+        ->assertStatus(422);
+
+    expect(array_keys($response->json('errors')))->toEqualCanonicalizing([
+        'schema.1.label', 'schema.2.options', 'schema.3.options.1.label', 'schema.4.key', 'schema.5.type',
+    ]);
+});
+
+test('a missing name and a broken field are reported together', function () {
+    // Otherwise the author fixes one, saves again, and only then hears about
+    // the other.
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => '', 'schema' => [['label' => '', 'type' => 'text']]])
+        ->assertStatus(422);
+
+    expect(array_keys($response->json('errors')))->toEqualCanonicalizing(['name', 'schema.0.label']);
+});
+
+test('a form with no fields says so in words the author can act on', function () {
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Empty', 'schema' => []])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.schema.0', 'A form needs at least one field.');
+
+    $form = Form::factory()->create();
+
+    $this->actingAs($this->user)
+        ->putJson("/api/v1/forms/{$form->id}", ['schema' => []])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.schema.0', 'A form needs at least one field.');
+});
+
+test('a reused key is reported on the second field that uses it', function () {
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', [
+            'name'   => 'Bad',
+            'schema' => [
+                ['key' => 'email', 'label' => 'Email', 'type' => 'email'],
+                ['key' => 'email', 'label' => 'Work email', 'type' => 'email'],
+            ],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('schema.1.key')
+        ->assertJsonMissingValidationErrors('schema.0.key');
+});
+
+test('two choices that store the same value are refused', function () {
+    // Picking the second one would come back as the first.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', [
+            'name'   => 'Bad',
+            'schema' => [['label' => 'Pick', 'type' => 'select', 'options' => [
+                ['value' => 'a', 'label' => 'First'], ['value' => 'a', 'label' => 'Second'],
+            ]]],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('schema.0.options.1.value');
+});
+
+test('a number field whose minimum is above its maximum is refused', function () {
+    // No number satisfies both, so the form could never be submitted, and it
+    // looks fine to its author.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', [
+            'name'   => 'Bad',
+            'schema' => [['label' => 'Age', 'type' => 'number', 'min' => 10, 'max' => 5]],
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('schema.0.max');
+});
+
+test('a success message longer than its column is refused, not a server error', function () {
+    // The rule allowed 500 characters and the column holds 255.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', [
+            'name'            => 'Long',
+            'schema'          => [['label' => 'A', 'type' => 'text']],
+            'success_message' => str_repeat('a', 256),
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('success_message');
+});
+
+test('every field type and property survives a save', function () {
+    $schema = [
+        ['key' => 'full_name', 'label' => 'Full name', 'type' => 'text', 'required' => true, 'help' => 'As on your ID', 'placeholder' => 'Jane Doe'],
+        ['key' => 'about', 'label' => 'About', 'type' => 'textarea', 'required' => false],
+        ['key' => 'email', 'label' => 'Email', 'type' => 'email', 'required' => true],
+        ['key' => 'age', 'label' => 'Age', 'type' => 'number', 'required' => false, 'min' => 0, 'max' => 99],
+        ['key' => 'start', 'label' => 'Start', 'type' => 'date', 'required' => false],
+        ['key' => 'size', 'label' => 'Size', 'type' => 'select', 'required' => false, 'options' => [['value' => 's', 'label' => 'Small']]],
+        ['key' => 'days', 'label' => 'Days', 'type' => 'multiselect', 'required' => false, 'options' => [['value' => 'mon', 'label' => 'Monday']]],
+        ['key' => 'shift', 'label' => 'Shift', 'type' => 'radio', 'required' => false, 'options' => [['value' => 'am', 'label' => 'Morning']]],
+        ['key' => 'agree', 'label' => 'I agree', 'type' => 'checkbox', 'required' => true],
+    ];
+
+    $id = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'All types', 'schema' => $schema])
+        ->assertCreated()
+        ->json('id');
+
+    expect($this->actingAs($this->user)->getJson("/api/v1/forms/{$id}")->assertOk()->json('schema'))->toEqual($schema);
+});
+
+test('a choice whose value contains a comma can still be picked', function () {
+    // The values were joined with commas into one rule, so "yes, weekly" was
+    // read as two choices and neither matched.
+    Form::factory()->publicForm()->create([
+        'slug'   => 'pick',
+        'schema' => [[
+            'key'     => 'often', 'label' => 'How often', 'type' => 'radio', 'required' => true,
+            'options' => [['value' => 'yes, weekly', 'label' => 'Yes, weekly'], ['value' => 'no', 'label' => 'No']],
+        ]],
+    ]);
+
+    $this->postJson('/api/v1/forms/pick/submit', ['answers' => ['often' => 'yes, weekly']])->assertCreated();
+});
+
+test('a pick-several field only accepts its declared choices', function () {
+    Form::factory()->publicForm()->create([
+        'slug'   => 'days',
+        'schema' => [[
+            'key'     => 'days', 'label' => 'Days', 'type' => 'multiselect',
+            'options' => [['value' => 'mon', 'label' => 'Monday'], ['value' => 'tue', 'label' => 'Tuesday']],
+        ]],
+    ]);
+
+    $this->postJson('/api/v1/forms/days/submit', ['answers' => ['days' => ['mon', 'someday']]])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('answers.days');
+
+    $this->postJson('/api/v1/forms/days/submit', ['answers' => ['days' => ['mon', 'tue']]])->assertCreated();
+});
+
+test('a required checkbox has to be ticked', function () {
+    // "I agree to the terms", required, was accepted unticked: an unticked box
+    // sends false, and false counts as an answer.
+    Form::factory()->publicForm()->create([
+        'slug'   => 'consent',
+        'schema' => [['key' => 'agreed', 'label' => 'I agree', 'type' => 'checkbox', 'required' => true]],
+    ]);
+
+    $this->postJson('/api/v1/forms/consent/submit', ['answers' => ['agreed' => false]])
+        ->assertStatus(422)
+        ->assertJsonPath('errors', ['answers.agreed' => ['I agree is required.']]);
+});
+
+test('an optional checkbox can be left unticked', function () {
+    Form::factory()->publicForm()->create([
+        'slug'   => 'news',
+        'schema' => [['key' => 'news', 'label' => 'Send me news', 'type' => 'checkbox']],
+    ]);
+
+    $this->postJson('/api/v1/forms/news/submit', ['answers' => ['news' => false]])->assertCreated();
+
+    expect(FormSubmission::first()->answers['news'])->toBeFalse();
+});
+
+test('an answer problem names the field by its label', function () {
+    Form::factory()->publicForm()->create([
+        'slug'   => 'age',
+        'schema' => [['key' => 'age_years', 'label' => 'Your age', 'type' => 'number', 'min' => 18]],
+    ]);
+
+    $message = $this->postJson('/api/v1/forms/age/submit', ['answers' => ['age_years' => 5]])
+        ->assertStatus(422)
+        ->json('errors')['answers.age_years'][0];
+
+    expect($message)->toContain('Your age')->not->toContain('answers.');
+});
+
+test('responses read back in words, from the questions as they were asked', function () {
+    $form = Form::factory()->publicForm()->create([
+        'slug'   => 'words',
+        'schema' => [
+            ['key' => 'size', 'label' => 'Size', 'type' => 'select', 'options' => [['value' => 's', 'label' => 'Small'], ['value' => 'l', 'label' => 'Large']]],
+            ['key' => 'days', 'label' => 'Days', 'type' => 'multiselect', 'options' => [['value' => 'mon', 'label' => 'Monday'], ['value' => 'tue', 'label' => 'Tuesday']]],
+            ['key' => 'agree', 'label' => 'Agree', 'type' => 'checkbox'],
+            ['key' => 'start', 'label' => 'Start', 'type' => 'date'],
+            ['key' => 'age', 'label' => 'Age', 'type' => 'number'],
+            ['key' => 'note', 'label' => 'Note', 'type' => 'text'],
+        ],
+    ]);
+
+    $this->postJson('/api/v1/forms/words/submit', ['answers' => [
+        'size' => 's', 'days' => ['mon', 'tue'], 'agree' => false, 'start' => '2027-01-15', 'age' => 0,
+    ]])->assertCreated();
+
+    // The choice is renamed afterwards. This answer was "Small" when given.
+    $form->update(['schema' => [
+        ['key' => 'size', 'label' => 'Size', 'type' => 'select', 'options' => [['value' => 's', 'label' => 'Tiny']]],
+    ]]);
+
+    $answers = $this->actingAs($this->user)
+        ->getJson("/api/v1/forms/{$form->id}/submissions")
+        ->assertOk()
+        ->json('data.0.answers');
+
+    expect(array_column($answers, 'display', 'key'))->toBe([
+        'size'  => 'Small', 'days' => 'Monday, Tuesday', 'agree' => 'No',
+        'start' => 'Jan 15, 2027', 'age' => '0', 'note' => null,
+    ])->and(array_column($answers, 'type', 'key')['days'])->toBe('multiselect')
+        // The stored value is still there for anything that computes with it.
+        ->and($answers[0]['value'])->toBe('s');
+});
+
+test('an old pick-several answer that is not a declared choice still reads back', function () {
+    // Until its choices were checked, a pick-several field stored any list at
+    // all. One such row must not take the whole responses page down.
+    $form = Form::factory()->create();
+    FormSubmission::create([
+        'form_id'         => $form->id,
+        'answers'         => ['days' => ['mon', 'someday', ['nested']]],
+        'schema_snapshot' => [['key' => 'days', 'label' => 'Days', 'type' => 'multiselect', 'options' => [['value' => 'mon', 'label' => 'Monday']]]],
+    ]);
+
+    $this->actingAs($this->user)
+        ->getJson("/api/v1/forms/{$form->id}/submissions")
+        ->assertOk()
+        ->assertJsonPath('data.0.answers.0.display', 'Monday, someday, ["nested"]');
+});
+
+test('responses come newest first', function () {
+    $form = Form::factory()->publicForm()->create(['slug' => 'intake']);
+
+    foreach (['First', 'Second'] as $name) {
+        $this->postJson('/api/v1/forms/intake/submit', [
+            'answers' => ['full_name' => $name, 'email' => 'a@example.com'],
+        ])->assertCreated();
+    }
+
+    $this->actingAs($this->user)
+        ->getJson("/api/v1/forms/{$form->id}/submissions")
+        ->assertJsonPath('data.0.answers.0.value', 'Second');
+});
+
+test('one form is read through the same gate as the list', function () {
+    // The edit and responses pages ask for the form first and show the lock
+    // on a 403.
+    Gate::define('manage-forms', fn () => false);
+    $form = Form::factory()->create();
+
+    $this->actingAs($this->user)->getJson("/api/v1/forms/{$form->id}")->assertForbidden();
+    $this->actingAs($this->user)->putJson("/api/v1/forms/{$form->id}", ['name' => 'X'])->assertForbidden();
+});

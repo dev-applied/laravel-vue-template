@@ -81,6 +81,12 @@ async function onCopy() {
 </script>
 
 <style lang="scss" scoped>
+// The icon follows the button's text size. Vuetify kept a 24px glyph inside
+// this 20px button, which cut off its edges.
+.app-copyable :deep(.v-btn .v-icon) {
+  font-size: 16px;
+}
+
 .app-copyable {
   &__value--mono {
     font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

@@ -5,6 +5,9 @@ import ForceTypes from "@/middleware/ForceTypes"
 
 export const ROUTES = {
   FORMS: "forms.index",
+  FORM_CREATE: "forms.create",
+  FORM_EDIT: "forms.edit",
+  FORM_RESPONSES: "forms.responses",
   FORM_FILL: "forms.fill",
 }
 
@@ -28,6 +31,21 @@ RouteDesigner.group('', function () {
     () => import("@modules/FormBuilder/resources/ts/pages/FormsPage.vue"),
     ROUTES.FORMS
   )
+  RouteDesigner.route(
+    "/admin/forms/new",
+    () => import("@modules/FormBuilder/resources/ts/pages/FormEditPage.vue"),
+    ROUTES.FORM_CREATE
+  ).title("New form")
+  RouteDesigner.route(
+    "/admin/forms/:id/edit",
+    () => import("@modules/FormBuilder/resources/ts/pages/FormEditPage.vue"),
+    ROUTES.FORM_EDIT
+  ).title("Edit form")
+  RouteDesigner.route(
+    "/admin/forms/:id/responses",
+    () => import("@modules/FormBuilder/resources/ts/pages/FormResponsesPage.vue"),
+    ROUTES.FORM_RESPONSES
+  ).title("Form responses")
 })
   .layout("Default")
   .middleware([ForceTypes, Authentication, Authorization])

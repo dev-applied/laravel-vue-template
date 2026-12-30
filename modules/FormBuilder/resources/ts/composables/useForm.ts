@@ -24,12 +24,25 @@ export interface FormField {
   max?:         number | null
 }
 
+/** Why a form did not load. `gone` is a 404: no such form, a draft, closed, or not open to this visitor. */
+export interface FormLoadFailure {
+  gone:    boolean
+  message: string
+}
+
 export interface RenderedForm {
   name:            string
   slug:            string
   description?:    string | null
   schema:          FormField[]
   successMessage?: string | null
+}
+
+/** A field's answer before anyone has touched it. */
+export function blankAnswer(field: FormField): FormAnswer {
+  if (field.type === 'checkbox') return false
+  if (field.type === 'multiselect') return []
+  return null
 }
 
 /**
@@ -50,40 +63,47 @@ export default function useForm(slug: string) {
   const submitting = ref(false)
   const submitted = ref(false)
   const message   = ref<string | null>(null)
+  const failure   = ref<FormLoadFailure | null>(null)
+  // Keyed `answers.<key>`, the way the server names them.
+  const errors    = ref<Record<string, string[]>>({})
 
   const fields = computed<FormField[]>(() => form.value?.schema ?? [])
 
-  function blankFor(field: FormField): FormAnswer {
-    if (field.type === 'checkbox') return false
-    if (field.type === 'multiselect') return []
-    return null
-  }
-
   async function load(): Promise<void> {
     loading.value = true
+    failure.value = null
 
     const response = await $http.get(`/forms/${slug}/render`).catch((e: any) => e)
 
     loading.value = false
-    if ($error(response.status, response.data?.message, response.data?.errors)) return
+    // Kept for the card to show. As a toast alone it left an empty card behind.
+    if ($error(response.status, response.data?.message, false, false)) {
+      failure.value = {gone: response.status === 404, message: response.data?.message ?? ""}
+      return
+    }
 
     form.value = response.data
 
     const blank: Record<string, FormAnswer> = {}
-    for (const field of response.data.schema) blank[field.key] = blankFor(field)
+    for (const field of response.data.schema) blank[field.key] = blankAnswer(field)
     answers.value = blank
   }
 
   async function submit(): Promise<boolean> {
     submitting.value = true
+    errors.value = {}
 
     const response = await $http
       .post(`/forms/${slug}/submit`, {answers: answers.value})
       .catch((e: any) => e)
 
     submitting.value = false
-    // AppServerValidationForm surfaces the per-field 422s; anything else goes
-    // through the normal handler.
+    // Each message goes under its own field. As toasts they covered the form,
+    // one per field, and stayed up over the thank-you message after a retry.
+    if (response.status === 422 && response.data?.errors) {
+      errors.value = response.data.errors
+      return false
+    }
     if ($error(response.status, response.data?.message, response.data?.errors)) return false
 
     submitted.value = true
@@ -92,5 +112,10 @@ export default function useForm(slug: string) {
     return true
   }
 
-  return {form, fields, answers, loading, submitting, submitted, message, load, submit}
+  function setAnswer(key: string, value: FormAnswer): void {
+    answers.value[key] = value
+    delete errors.value[`answers.${key}`]
+  }
+
+  return {form, fields, answers, errors, failure, loading, submitting, submitted, message, load, setAnswer, submit}
 }

@@ -22,18 +22,31 @@ class SchemaValidator
      */
     public function problems(mixed $schema): array
     {
+        return array_merge(...array_values($this->errors($schema)));
+    }
+
+    /**
+     * The same problems, each under the path of what it is about, relative to
+     * the schema: "2.options.0.label" is the first choice of the third field,
+     * and "" is the schema as a whole. The form page shows each one under that
+     * input, so a problem without a path could only ever be a toast.
+     *
+     * @return array<string, list<string>> Empty means valid.
+     */
+    public function errors(mixed $schema): array
+    {
         if (! is_array($schema) || $schema === []) {
-            return ['A form needs at least one field.'];
+            return ['' => ['A form needs at least one field.']];
         }
 
-        $problems = [];
-        $keys     = [];
+        $errors = [];
+        $keys   = [];
 
-        foreach ($schema as $index => $field) {
+        foreach (array_values($schema) as $index => $field) {
             $position = $index + 1;
 
             if (! is_array($field)) {
-                $problems[] = "Field {$position} is not a field definition.";
+                $errors[(string) $index][] = "Field {$position} is not a field definition.";
 
                 continue;
             }
@@ -51,43 +64,37 @@ class SchemaValidator
             $key = (string) ($field['key'] ?? '');
 
             if ($key !== '' && ! preg_match('/^[a-z][a-z0-9_]*$/', $key)) {
-                $problems[] = "Field {$position} needs a key of lowercase letters, digits and underscores.";
+                $errors["{$index}.key"][] = "Field {$position} needs a key of lowercase letters, digits and underscores.";
             } elseif ($key !== '' && in_array($key, $keys, true)) {
-                $problems[] = "Field {$position} reuses the key [{$key}].";
+                $errors["{$index}.key"][] = "Field {$position} reuses the key [{$key}].";
             } elseif ($key !== '') {
                 $keys[] = $key;
             }
 
-            if (mb_trim((string) ($field['label'] ?? '')) === '') {
-                $problems[] = "Field {$position} needs a label.";
+            if ($this->isBlank($field['label'] ?? null)) {
+                $errors["{$index}.label"][] = "Field {$position} needs a label.";
             }
 
             $type = (string) ($field['type'] ?? FieldType::TEXT);
 
             if (! in_array($type, FieldType::ALL, true)) {
-                $problems[] = "Field {$position} has an unknown type [{$type}].";
+                $errors["{$index}.type"][] = "Field {$position} has an unknown type [{$type}].";
             }
 
             if (in_array($type, FieldType::CHOICE_TYPES, true)) {
-                $options = (array) ($field['options'] ?? []);
-
-                if ($options === []) {
-                    // A required dropdown with no options can never be
-                    // satisfied — the form is unsubmittable and it looks fine.
-                    $problems[] = "Field {$position} is a choice field with no options.";
+                foreach ($this->choiceErrors((array) ($field['options'] ?? []), $position) as $path => $messages) {
+                    $errors["{$index}.options{$path}"] = $messages;
                 }
+            }
 
-                foreach ($options as $option) {
-                    if (! is_array($option) || ! isset($option['value'], $option['label'])) {
-                        $problems[] = "Field {$position} has an option missing a value or a label.";
-
-                        break;
-                    }
+            if ($type === FieldType::NUMBER) {
+                foreach ($this->rangeErrors($field, $position) as $path => $messages) {
+                    $errors["{$index}.{$path}"] = $messages;
                 }
             }
         }
 
-        return $problems;
+        return $errors;
     }
 
     /**
@@ -143,5 +150,75 @@ class SchemaValidator
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<int, mixed>  $options
+     * @return array<string, list<string>>
+     */
+    private function choiceErrors(array $options, int $position): array
+    {
+        if ($options === []) {
+            // A required dropdown with no options can never be satisfied. The form
+            // cannot be submitted, and it looks fine.
+            return ['' => ["Field {$position} needs at least one choice."]];
+        }
+
+        $errors = [];
+        $values = [];
+
+        foreach (array_values($options) as $index => $option) {
+            $choice = $index + 1;
+            $label  = is_array($option) ? ($option['label'] ?? null) : null;
+            $value  = is_array($option) ? ($option['value'] ?? null) : null;
+
+            if ($this->isBlank($label)) {
+                $errors[".{$index}.label"][] = "Choice {$choice} of field {$position} needs a label.";
+            } elseif ($this->isBlank($value)) {
+                $errors[".{$index}.value"][] = "Choice {$choice} of field {$position} needs a value to store.";
+            }
+
+            if ($this->isBlank($value)) {
+                continue;
+            }
+
+            // Two choices storing the same value cannot be told apart
+            // afterwards: picking the second reads back as the first.
+            if (in_array((string) $value, $values, true)) {
+                $errors[".{$index}.value"][] = "Choice {$choice} of field {$position} stores the same value as another choice.";
+            }
+
+            $values[] = (string) $value;
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @return array<string, list<string>>
+     */
+    private function rangeErrors(array $field, int $position): array
+    {
+        $errors = [];
+
+        foreach (['min' => 'minimum', 'max' => 'maximum'] as $bound => $name) {
+            if (isset($field[$bound]) && ! is_numeric($field[$bound])) {
+                $errors[$bound][] = "The {$name} of field {$position} must be a number.";
+            }
+        }
+
+        // No number is above the one and below the other, so the form could
+        // never be submitted and would look fine to its author.
+        if ($errors === [] && isset($field['min'], $field['max']) && $field['min'] > $field['max']) {
+            $errors['max'][] = "The maximum of field {$position} is below its minimum.";
+        }
+
+        return $errors;
+    }
+
+    private function isBlank(mixed $value): bool
+    {
+        return ! is_scalar($value) || mb_trim((string) $value) === '';
     }
 }
