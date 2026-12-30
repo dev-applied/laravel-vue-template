@@ -11,7 +11,7 @@ vi.mock("vuetify/components/VStepper", async () => {
   const {defineComponent, h} = await import("vue")
   return {
     VStepper: defineComponent({
-      props: {items: {type: Array, default: () => []}, hideActions: Boolean, modelValue: {type: Number, default: 1}, altLabels: Boolean, flat: Boolean},
+      props: {items: {type: Array, default: () => []}, hideActions: Boolean, modelValue: {type: Number, default: 1}, altLabels: Boolean, flat: Boolean, mobileBreakpoint: {type: [String, Number], default: undefined}},
       setup(props) {
         return () => {
           stepperProps.push({...props})
@@ -63,6 +63,18 @@ describe("AppWizardSteps", () => {
     mount(AppWizardSteps, {props: {steps: steps(false), modelValue: 1}})
 
     expect(stepperProps.at(-1)?.hideActions).toBe(true)
+  })
+
+  it("shows step numbers only on a phone, and names the current step above its content", () => {
+    // Four titles ran into each other at 390px wide ("FileMap columns").
+    stepperProps.length = 0
+    const wrapper = mount(AppWizardSteps, {props: {steps: steps(true), modelValue: 2}})
+
+    expect(stepperProps.at(-1)?.mobileBreakpoint).toBe("sm")
+    const title = wrapper.find(".app-wizard__phone-title")
+    expect(title.text()).toBe("Map columns")
+    // Shown only under 600px: d-sm-none hides it from the sm breakpoint up.
+    expect(title.classes()).toContain("d-sm-none")
   })
 
   it("keeps Next disabled until the current step is valid", () => {

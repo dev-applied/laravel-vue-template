@@ -3,13 +3,17 @@
     <!-- hide-actions: given items, v-stepper draws its own Previous/Next row,
          which knows nothing about `valid`. That row let a user move past a
          step this component had locked (the import wizard went to Preview
-         with no file), and it doubled the buttons below. -->
+         with no file), and it doubled the buttons below.
+         mobile-breakpoint: under 600px the stepper shows numbers only. With
+         four titles they ran into each other ("FileMap columns"); the current
+         step's title shows above its content instead. -->
     <v-stepper
       v-model="current"
       :items="stepTitles"
       :alt-labels="altLabels"
       flat
       hide-actions
+      mobile-breakpoint="sm"
       class="bg-transparent"
     />
 
@@ -18,6 +22,9 @@
       class="mt-4"
     >
       <v-card-text class="pa-4">
+        <div class="app-wizard__phone-title d-sm-none text-title-small mb-3">
+          {{ steps[current - 1]?.title }}
+        </div>
         <slot :name="`step-${current}`" />
       </v-card-text>
 
