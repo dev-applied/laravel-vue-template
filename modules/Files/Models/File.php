@@ -188,9 +188,10 @@ class File extends Model
         return Attribute::get(fn ($value): string => Storage::disk($this->disk)->url(mb_ltrim((string) $value, '/')));
     }
 
+    /** `size` counts kilobytes and Number::fileSize() takes bytes. */
     protected function sizeFormatted(): Attribute
     {
-        return Attribute::get(fn (): string => Number::fileSize($this->size, 1, 2));
+        return Attribute::get(fn (): string => Number::fileSize($this->size * 1000, 1, 2));
     }
 
     private static function normalizeToUploadedFile(UploadedFile|string $file): UploadedFile

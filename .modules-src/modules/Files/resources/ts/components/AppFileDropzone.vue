@@ -266,7 +266,7 @@
                 </svg>
               </v-btn>
               <h2>{{ file.name }}</h2>
-              <span>{{ formatSize(file.size) }}</span>
+              <span>{{ formatFileSize(file.size) }}</span>
               <div
                 v-if="file.id"
                 class="file-actions"
@@ -348,7 +348,7 @@ import {VForm} from "vuetify/components"
 import AppFileImage from "@modules/Files/resources/ts/components/AppFileImage.vue"
 import AppFileLink from "@modules/Files/resources/ts/components/AppFileLink.vue"
 import AppLightBoxImage from "@modules/Files/resources/ts/components/AppLightBoxImage.vue"
-import {openFile} from "@modules/Files/resources/ts/file"
+import {formatFileSize, openFile} from "@modules/Files/resources/ts/file"
 import {$http} from "@/plugins/axios"
 import useFileUpload from "@modules/Files/resources/ts/composables/useFileUpload"
 
@@ -563,7 +563,8 @@ const fromModel = (file: App.Models.File): DropzoneFile => ({
   id: file.id,
   name: file.name,
   type: file.type,
-  size: file.size,
+  // The record counts kilobytes; a browser File, and so this row, counts bytes.
+  size: file.size * 1000,
   progress: 100,
   indeterminate: false,
   status: "success",
@@ -706,12 +707,6 @@ const handleFileChange = () => {
   } else {
     model.value = stored[0]?.id
   }
-}
-
-const formatSize = (size: number): string => {
-  const i = Math.floor(Math.log(size) / Math.log(1024))
-  const itemSize = size / Math.pow(1024, i)
-  return itemSize.toFixed(2) + " " + ["B", "KB", "MB", "GB"][i]
 }
 
 const setErrors = function (errors: string[] | string) {
@@ -870,7 +865,10 @@ const clearErrors = function () {
   height: 100%;
   width: 100%;
 
+  // Never seen: the whole row is the button. Out of the flow, or the space it
+  // held cut off the file name.
   .file-actions {
+    position: absolute;
     visibility: hidden;
   }
 

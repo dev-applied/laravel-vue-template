@@ -65,6 +65,15 @@ test('an image upload generates every configured size variant', function () {
     'imagine/imagine and ext-imagick are required to generate variants'
 );
 
+test('a file size is described in the right unit', function () {
+    // `size` counts kilobytes and was formatted as bytes, so a 2 MB contract
+    // read "2.05 KB".
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('contract.pdf', 2048, 'application/pdf')])
+        ->assertOk()
+        ->assertJsonPath('file.size_formatted', '2 MB');
+});
+
 test('uploads are rejected over the size limit', function () {
     $this->actingAs($this->user)
         ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('huge.zip', 30000)])
