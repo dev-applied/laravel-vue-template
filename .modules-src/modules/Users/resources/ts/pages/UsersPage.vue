@@ -33,6 +33,7 @@
             hide-details
             label="Search name or email"
             max-width="320"
+            min-width="220"
             prepend-inner-icon="search"
           />
           <v-select
@@ -42,6 +43,7 @@
             :items="statuses"
             label="Status"
             max-width="200"
+            min-width="160"
           />
         </v-card-text>
       </v-card>
@@ -52,6 +54,7 @@
         :filters="filters"
         :headers="headers"
         :items-per-page="25"
+        mobile-breakpoint="sm"
         striped-rows
       >
         <template #[`item.name`]="{ item }">

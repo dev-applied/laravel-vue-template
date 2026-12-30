@@ -87,9 +87,11 @@ export default defineComponent({
       description="There are no setup steps for your account."
     />
 
+    <!-- :lines="false" and text-wrap: a step's title and description wrap
+         instead of being cut off with an ellipsis on a phone. -->
     <v-list
       v-else
-      lines="two"
+      :lines="false"
     >
       <v-list-item
         v-for="step in state.steps"
@@ -97,7 +99,10 @@ export default defineComponent({
         :prepend-icon="step.completed ? 'check_circle' : (step.icon ?? 'radio_button_unchecked')"
         :class="step.completed ? 'text-medium-emphasis' : ''"
       >
-        <v-list-item-title :class="step.completed ? 'text-decoration-line-through' : ''">
+        <v-list-item-title
+          class="text-wrap"
+          :class="step.completed ? 'text-decoration-line-through' : ''"
+        >
           {{ step.label }}
           <v-chip
             v-if="!step.required"

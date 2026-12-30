@@ -44,18 +44,28 @@ export default defineComponent({
     }
   },
   computed: {
+    /** True while any filter narrows the list. */
+    filtering(): boolean {
+      const f = this.filters
+      return Boolean(f.status || f.search || f.mine || f.overdue)
+    },
     /**
      * Live state in the header subtitle, where someone is already looking. A
      * row of stat tiles would say the same thing and push the list itself below
      * the fold.
      */
     summary(): string {
-      if (!this.loaded) {
+      // Also while an empty list reloads: after Clear filters the list was
+      // still the empty filtered one for a moment, and said "No tasks yet"
+      // with tasks on the way.
+      if (!this.loaded || (this.loading && !this.tasks.length)) {
         return "Loading tasks"
       }
 
       if (!this.tasks.length) {
-        return "Nothing matches these filters"
+        // "Nothing matches" only when a filter is set; with none it read as
+        // if the list were filtered while the body said "No tasks".
+        return this.filtering ? "Nothing matches these filters" : "No tasks yet"
       }
 
       const parts = [`${this.tasks.length} ${this.tasks.length === 1 ? "task" : "tasks"}`]
@@ -71,6 +81,13 @@ export default defineComponent({
     this.load()
   },
   methods: {
+    clearFilters() {
+      this.filters = {status: null, search: "", mine: false, overdue: false}
+      this.load()
+      // The button goes away with the empty card, which dropped keyboard focus
+      // to the top of the page. Search is where a person carries on.
+      this.$nextTick(() => (this.$el as HTMLElement).querySelector<HTMLInputElement>(".tasks-filters input")?.focus())
+    },
     load() {
       this.fetch({
         status:  this.filters.status ?? undefined,
@@ -233,7 +250,7 @@ export default defineComponent({
           :class="[`app-rail--${meaning(task)}`, {'tasks-row--closed': task.isClosed}]"
         >
           <template #title>
-            <span :class="{'text-decoration-line-through': task.isClosed}">{{ task.title }}</span>
+            <span :class="{'text-decoration-line-through text-medium-emphasis': task.isClosed}">{{ task.title }}</span>
           </template>
 
           <template #subtitle>
@@ -255,11 +272,14 @@ export default defineComponent({
               </v-chip>
               <span
                 v-if="task.dueAt"
-                :class="task.isOverdue ? 'text-warning' : ''"
+                :class="task.isOverdue ? 'text-warning' : 'text-medium-emphasis'"
               >
                 due <AppTimeAgo :value="task.dueAt" />
               </span>
-              <span v-if="task.assignee">· {{ task.assignee.name }}</span>
+              <span
+                v-if="task.assignee"
+                class="text-medium-emphasis"
+              >· {{ task.assignee.name }}</span>
             </div>
           </template>
 
@@ -306,8 +326,27 @@ export default defineComponent({
         </v-list-item>
       </v-list>
 
+      <!-- With a filter set, the list can be empty while tasks exist. This
+           card said "No tasks. Add one above" then, which sent people to
+           create a task when clearing the filter was the fix. -->
       <AppEmptyState
-        v-else-if="loaded"
+        v-else-if="loaded && !loading && filtering"
+        icon="filter_alt_off"
+        description="Clear the filters to see every task."
+        title="No matching tasks"
+      >
+        <template #actions>
+          <v-btn
+            variant="tonal"
+            @click="clearFilters"
+          >
+            Clear filters
+          </v-btn>
+        </template>
+      </AppEmptyState>
+
+      <AppEmptyState
+        v-else-if="loaded && !loading"
         icon="check_circle_outline"
         description="Add one above to get started."
         title="No tasks"
@@ -352,15 +391,19 @@ export default defineComponent({
 .tasks-row {
   @include rail.status-rail;
 
+  // Vuetify fades the whole subtitle to 60%, badges included, which put the
+  // status badge's text at 3.8:1. The subtitle stays at full strength and its
+  // plain text takes text-medium-emphasis instead, so only the text is muted.
+  --v-list-item-subtitle-opacity: 1;
+
   transition: background var(--v-module-motion-fast, 120ms) ease;
 
   &:hover {
     background: rgba(var(--v-theme-on-surface), var(--v-module-row-hover, 0.04));
   }
 
-  &--closed {
-    opacity: 0.72;
-  }
+  // A closed task is muted by its struck-through, medium-emphasis title. It
+  // used to fade the whole row to 72%, which took its Done badge to 2.8:1.
 }
 
 @media (prefers-reduced-motion: reduce) {

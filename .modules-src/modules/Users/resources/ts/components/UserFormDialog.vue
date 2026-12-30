@@ -23,7 +23,7 @@
       >
         <template #default="{ submit, loading, getErrors }">
           <v-card-text>
-            <v-row dense>
+            <v-row density="compact">
               <v-col
                 cols="12"
                 sm="6"

@@ -67,6 +67,16 @@ class VuetifyPaginateMixin
                     ->filter();
             }
 
+            // The endpoint's own order (usually latest('id')) is already on the
+            // query. Appended after it, the clicked column only broke ties, so
+            // the rows never moved. It is set aside, the clicked columns go
+            // first, and it comes back after them as the tie-break. Only plain
+            // and raw orders sit in `orders`, and the order bindings belong to
+            // the raw ones, which keep their relative order, so they still line up.
+            $base         = $this instanceof Builder ? $this->getQuery() : $this;
+            $defaults     = $base->orders ?? [];
+            $base->orders = null;
+
             foreach ($sortBy as $sort) {
                 if ($sort['key'] === 'full_name') {
                     $this->orderBy('first_name', $sort['order']);
@@ -75,6 +85,8 @@ class VuetifyPaginateMixin
                     $this->orderBy($sort['key'], $sort['order']);
                 }
             }
+
+            $base->orders = [...($base->orders ?? []), ...$defaults] ?: null;
 
             return $this;
         };

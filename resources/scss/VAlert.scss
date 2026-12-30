@@ -1,0 +1,8 @@
+// Same reason as VChip.scss: a tonal alert draws its text in its own color over
+// a 12% tint of that color. On the page's gray background that measured 3.9:1
+// for primary and 4.0 to 4.4:1 for success, error, info and warning, under the
+// 4.5:1 minimum. The text takes the surface's text color; the tint and the
+// icon keep the alert's color.
+.v-alert.v-alert--variant-tonal .v-alert__content {
+  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+}

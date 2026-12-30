@@ -59,6 +59,5 @@ onBeforeUnmount(() => {
 .app-time-ago {
   cursor: help;
   border-bottom: 1px dotted currentColor;
-  opacity: 0.85;
 }
 </style>

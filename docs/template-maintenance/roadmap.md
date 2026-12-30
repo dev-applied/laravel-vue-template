@@ -21,6 +21,8 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 - [ ] **Checklist rules and photos.** Server enforces who may answer; a photo saves on upload; answers fit a phone.
 - [ ] **Import wizard steps.** Next needs a file; one row of Previous/Next.
 - [ ] **A screen to create and edit forms.** FormBuilder has the API and no UI.
+- [ ] **Smaller problems from the walks (one follow-up PR, after the features).** Eight list screens cut off or scrolling sideways on a phone; Stop impersonating while offline; the banner forgetting the real user after a reload; abandoned wizard uploads in import history; import delete buttons all named "Delete import"; side menu screen-reader names; no message after deleting an item; no undo for Onboarding "Mark done"; lowercase "items" and "completed" in Imports and Exports; dashes in three Onboarding strings; the item edit page not reloading on a new URL; an editable form for a missing item.
+- [!] **SAML single logout and encrypted assertions on fresh installs.** xmlseclibs 5 is now the only installable version and php-saml 4.6.0 does not support it, so Composer picks php-saml 4.3.1. Plain signed sign-in works; the six affected tests skip until a newer php-saml installs. blocked-on: a php-saml release that supports xmlseclibs 5 (SAML-Toolkits/php-saml issue 686)
 
 ## Vite watch list pinned to the project root
 

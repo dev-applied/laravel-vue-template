@@ -55,7 +55,6 @@ export default defineComponent({
     v-show="visible"
     color="warning"
     icon="visibility"
-    sticky
     :lines="lines"
     density="compact"
     class="app-impersonation-banner"
@@ -92,9 +91,31 @@ export default defineComponent({
 </template>
 
 <style lang="scss" scoped>
+// AdminLayout holds it in a layout item above the app bar, so it stays on
+// screen and pushes the bar down. It needs its own tint: a white banner over a
+// white app bar did not stand out, and this banner is the only thing that
+// tells an impersonation apart from a real session. The text stays on-surface.
+// The tint sits on a solid surface: a see-through tint let the page scroll
+// visibly behind the banner's text and button.
+// Compact and one line, Vuetify gives it no vertical padding, so the button
+// hung past the bottom edge and the icon touched the top. A little padding and
+// centered rows put the icon, text and button on one line.
 .app-impersonation-banner {
-  // Pin above the app bar so it is always visible during an impersonation
-  // session — this is the only thing distinguishing it from a real one.
-  z-index: 2000;
+  background:
+    linear-gradient(rgba(var(--v-theme-warning), 0.14), rgba(var(--v-theme-warning), 0.14)),
+    rgb(var(--v-theme-surface));
+  align-items: center;
+  padding-block: 4px;
+
+  // Vuetify pins the icon to the top and the actions to the bottom, which
+  // overrides align-items; both are centered here.
+  :deep(.v-banner__prepend),
+  :deep(.v-banner-actions) {
+    align-self: center;
+  }
+
+  :deep(.v-banner-actions) {
+    margin-block: 0;
+  }
 }
 </style>

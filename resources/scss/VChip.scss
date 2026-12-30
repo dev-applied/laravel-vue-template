@@ -1,0 +1,17 @@
+// A tonal chip (Vuetify's default chip variant) draws its text in the chip's
+// color over a 12% tint of that same color. With this theme's success and
+// warning colors the text measured 4.1:1 on a striped table row and 3.7:1 on a
+// hovered one, under the 4.5:1 minimum for text. The text takes the surface's
+// own text color. The tint and the icon keep the chip's color.
+.v-chip.v-chip--variant-tonal {
+  .v-chip__content {
+    color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+  }
+
+  // With dark text, a 12% tint was the only color left, and chips without an
+  // icon read as beige or faint pink instead of amber or red. 20% keeps the
+  // color recognizable; dark text on it still measures about 10:1.
+  .v-chip__underlay {
+    opacity: 0.2;
+  }
+}

@@ -2,8 +2,19 @@
   <v-app>
     <app-messages />
 
-    <!-- Banners that sit above the app bar (impersonation, offline). -->
-    <slot name="top" />
+    <!-- Banners that sit above the app bar (impersonation, offline). A layout
+         item, not plain page flow: the app bar is fixed to the top, so a
+         banner in the flow was drawn over it and hid the account menu. The
+         item is as tall as the banners showing, and 0 when none is. -->
+    <v-layout-item
+      position="top"
+      :size="topHeight"
+      :model-value="topHeight > 0"
+    >
+      <div ref="top">
+        <slot name="top" />
+      </div>
+    </v-layout-item>
 
     <v-app-bar
       :elevation="1"
@@ -152,7 +163,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, type PropType } from "vue"
+import { defineComponent, markRaw, type PropType } from "vue"
 import { useDisplay } from "vuetify"
 import UpdateDetector from "@/components/UpdateDetector.vue"
 import AppErrorBoundary from "@/components/AppErrorBoundary.vue"
@@ -195,9 +206,24 @@ export default defineComponent({
     return {
       // Closed on phones: a temporary drawer that starts open covers the page
       // on every load.
-      drawer: !this.mdAndDown,
-      rail:   false,
+      drawer:      !this.mdAndDown,
+      rail:        false,
+      // Height of the banners above the app bar; sizes the layout item.
+      topHeight:   0,
+      topObserver: null as ResizeObserver | null,
     }
+  },
+  mounted() {
+    const top = this.$refs.top as HTMLElement | undefined
+    if (!top || typeof ResizeObserver === "undefined") return
+
+    this.topObserver = markRaw(new ResizeObserver(() => {
+      this.topHeight = top.offsetHeight
+    }))
+    this.topObserver.observe(top)
+  },
+  beforeUnmount() {
+    this.topObserver?.disconnect()
   },
   watch: {
     // Closing the phone menu by any path (Escape, the backdrop, a menu choice)

@@ -179,13 +179,14 @@ async function onChange(options: { itemsPerPage: number, page: number, sortBy: R
 <style lang="scss" scoped>
 .app-pagination-table {
   &--striped {
+    // Theme tokens, not black: a fixed black tint vanishes on a dark theme.
     :deep(tbody tr:nth-of-type(odd)) {
-      background-color: rgba(0, 0, 0, .05);
+      background-color: rgba(var(--v-theme-on-surface), .05);
     }
 
     :deep(tbody tr) {
       &:hover {
-        background-color: rgba(0, 0, 0, .1);
+        background-color: rgba(var(--v-theme-on-surface), .1);
       }
     }
   }

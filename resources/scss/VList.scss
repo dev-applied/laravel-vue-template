@@ -1,0 +1,11 @@
+// Vuetify fades a list item's whole subtitle with opacity, so everything inside
+// it fades too. A status badge's text in a subtitle measured 3.8:1, and a date
+// line that also used text-medium-emphasis was faded twice, to 3.7:1. The
+// subtitle uses the medium-emphasis text color instead of opacity: plain text
+// looks the same, nested medium-emphasis text is not faded again, and a badge
+// keeps its own colors.
+.v-list-item-subtitle {
+  --v-list-item-subtitle-opacity: 1;
+
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}

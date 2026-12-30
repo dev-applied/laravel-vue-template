@@ -189,10 +189,8 @@ export default defineComponent({
     padding: var(--v-module-gutter, 16px);
   }
 
-  // Closed work stays legible but stops competing with open work for attention.
-  &--closed {
-    opacity: 0.72;
-  }
+  // Closed work is muted by its struck-through, medium-emphasis title, not by
+  // fading the card: 72% opacity took the badges' text under 3:1.
 
   &[draggable="true"] {
     cursor: grab;

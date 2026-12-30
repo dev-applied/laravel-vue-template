@@ -1,7 +1,7 @@
 <template>
   <v-card variant="outlined">
     <v-card-text class="pa-4">
-      <v-row dense>
+      <v-row density="compact">
         <v-col
           cols="12"
           md="5"

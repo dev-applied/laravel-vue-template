@@ -3,9 +3,9 @@
     v-if="!online"
     color="warning"
     icon="wifi_off"
-    sticky
     :lines="lines"
     density="compact"
+    class="app-network-banner"
   >
     <v-banner-text>
       {{ message }}
@@ -45,4 +45,23 @@ export default defineComponent({
 })
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+// Sits in AdminLayout's layout item above the app bar. Before that it was in
+// the page flow under the fixed app bar, so offline it was hidden entirely.
+// Tinted so it stands out from the white app bar; the text stays on-surface.
+// The tint sits on a solid surface so the page cannot show through it, and a
+// little padding keeps the icon off the top edge.
+.app-network-banner {
+  background:
+    linear-gradient(rgba(var(--v-theme-warning), 0.14), rgba(var(--v-theme-warning), 0.14)),
+    rgb(var(--v-theme-surface));
+  align-items: center;
+  padding-block: 4px;
+
+  // Vuetify pins the icon to the top, which overrides align-items: on a phone
+  // the icon sat high beside two lines of text.
+  :deep(.v-banner__prepend) {
+    align-self: center;
+  }
+}
+</style>
