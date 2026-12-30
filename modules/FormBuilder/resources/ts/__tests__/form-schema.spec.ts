@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest"
 import {
-  addChoice, blankField, brokenFields, errorGroups, fieldErrors, fieldsFromSchema, moveItem, previewSchema, removeChoice,
+  addChoice, blankField, brokenFields, errorGroups, fieldErrors, fieldsFromSchema, moveItem, previewSchema, removeChoice, removeField,
   schemaFromFields, type EditorField,
 } from "../utils/formSchema"
 import type {FormField} from "../composables/useForm"
@@ -96,6 +96,16 @@ describe("form schema editing", () => {
   it("empties the last choice instead of removing it, so there is always a row to type in", () => {
     expect(removeChoice(choices("A", "B"), 0).map(c => c.label)).toEqual(["B"])
     expect(removeChoice(choices("A"), 0).map(c => c.label)).toEqual([""])
+  })
+
+  it("leaves one blank field when the last one is removed", () => {
+    const [name, email] = [field({label: "Name"}), field({label: "Email"})]
+    expect(removeField([name, email], 0)).toEqual([email])
+
+    const left = removeField([name], 0)
+    expect(left.map(f => f.label)).toEqual([""])
+    // A new row, not the old one emptied: its uid is what the page opens.
+    expect(left[0].uid).not.toBe(name.uid)
   })
 
   it("previews every field, with a stand-in where the author has not typed yet", () => {

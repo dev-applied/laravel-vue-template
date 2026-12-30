@@ -12,7 +12,7 @@ import FormFieldEditor from "@modules/FormBuilder/resources/ts/components/FormFi
 import FormPreview from "@modules/FormBuilder/resources/ts/components/FormPreview.vue"
 import {closingInstant, toLocalDate} from "@modules/FormBuilder/resources/ts/utils/formDates"
 import {
-  blankField, brokenFields, errorGroups, fieldErrors, fieldsFromSchema, moveItem, schemaFromFields,
+  blankField, brokenFields, errorGroups, fieldErrors, fieldsFromSchema, moveItem, removeField, schemaFromFields,
   type EditorField, type ErrorBag,
 } from "@modules/FormBuilder/resources/ts/utils/formSchema"
 
@@ -160,11 +160,13 @@ export default defineComponent({
       this.focusIn(field.uid, ".field-editor__body input")
     },
     removeField(index: number) {
-      const [removed] = this.fields.splice(index, 1)
-      this.announcement = `${removed.label || "Untitled field"} removed`
+      const wasOnly = this.fields.length === 1
+      this.announcement = `${this.fields[index].label || "Untitled field"} removed`
+      this.fields = removeField(this.fields, index)
 
-      const neighbor = this.fields[Math.min(index, this.fields.length - 1)]
-      if (neighbor) this.focusIn(neighbor.uid, "button")
+      const next = this.fields[Math.min(index, this.fields.length - 1)]
+      if (wasOnly) this.setOpen(next, true)
+      this.focusIn(next.uid, wasOnly ? ".field-editor__body input" : "button")
     },
     moveField(from: number, to: number) {
       const field = this.fields[from]
@@ -444,8 +446,12 @@ export default defineComponent({
           <v-card-title class="text-title-large">
             Preview
           </v-card-title>
-          <v-card-subtitle>Nothing typed here is saved</v-card-subtitle>
-          <v-divider class="mt-4" />
+          <!-- Not v-card-subtitle: its faded gray is 4.3:1 on white, under the
+               4.5:1 minimum. -->
+          <p class="text-body-medium text-medium-emphasis px-4 mb-4">
+            Nothing typed here is saved.
+          </p>
+          <v-divider />
           <v-card-text>
             <FormPreview
               :description="form.description"

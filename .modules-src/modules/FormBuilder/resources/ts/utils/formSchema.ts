@@ -147,6 +147,11 @@ export function addChoice(choices: EditorChoice[], after = choices.length - 1): 
   return [...choices.slice(0, after + 1), blankChoice(), ...choices.slice(after + 1)]
 }
 
+/** Removing the only field leaves a blank one: a form with none cannot be saved, and there was nothing to put that error on. */
+export function removeField(fields: EditorField[], index: number): EditorField[] {
+  return fields.length === 1 ? [blankField()] : fields.filter((_, i) => i !== index)
+}
+
 /** Removing the only choice empties it: a choice field always has a row to type in, and to show its error on. */
 export function removeChoice(choices: EditorChoice[], index: number): EditorChoice[] {
   return choices.length === 1 ? [blankChoice()] : choices.filter((_, i) => i !== index)
