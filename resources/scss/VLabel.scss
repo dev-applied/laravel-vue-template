@@ -1,0 +1,19 @@
+// Field labels, radio group labels and the help or error line under a field
+// take the field's text color (on-surface at 87%) and then fade to 60%
+// opacity, so they came out at 52%: 4.2:1 on a filled field and 4.3:1 on
+// white, under the 4.5:1 minimum. Fading by medium / high instead lands them
+// at the same 60% as text-medium-emphasis (5.6:1 on a filled field).
+//
+// Inside Vuetify's own layer on purpose. An unlayered rule beats every
+// layered rule whatever its specificity, so it also faded the focused label,
+// the red error label and message (down to 2.8:1) and the switch and
+// checkbox labels. In the layer, these selectors only beat Vuetify's base
+// .v-label and .v-messages rules, and its more specific focused, error and
+// disabled rules still win.
+@layer vuetify-components {
+  .v-label.v-field-label,
+  .v-radio-group > .v-input__control > .v-label,
+  .v-input__details .v-messages {
+    opacity: calc(var(--v-medium-emphasis-opacity) / var(--v-high-emphasis-opacity));
+  }
+}
