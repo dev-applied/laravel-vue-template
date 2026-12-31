@@ -1,3 +1,4 @@
+import axios from "axios"
 import useHttp from "@/composables/useHttp"
 import {heicTo, isHeic} from "heic-to"
 
@@ -124,16 +125,19 @@ async function uploadViaPresignedUrl(
 
   const {fileId, url} = response.data
 
-  // 2. Bytes go straight to the bucket — never through PHP.
-  response = await $http.put(url, file, {
+  // 2. Bytes go straight to the bucket, never through PHP. Plain axios, not
+  //    $http: that adds the API token as an Authorization header, and S3 answers
+  //    a signed URL that also has one with a 400 ("Only one auth mechanism
+  //    allowed"). The bucket has no business holding the token either.
+  response = await axios.put(url, file, {
     headers: {'Content-Type': file.type},
     onUploadProgress: (e: {progress?: number}) => onProgress?.({
       progress: Math.round((e.progress ?? 0) * 100),
       scanning_for_virus: false,
     }),
-  }).catch((e: any) => e)
-  if (response.status !== 200) {
-    throw new Error(response.data?.errors ?? 'Error uploading file')
+  }).catch((e: any) => e.response)
+  if (response?.status !== 200) {
+    throw new Error('Error uploading file')
   }
 
   // 3. Kick off processing. In production a bucket event calls this endpoint;
