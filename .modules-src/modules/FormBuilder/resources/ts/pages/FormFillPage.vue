@@ -8,6 +8,16 @@ export default defineComponent({
   props: {
     slug: {type: String, required: true},
   },
+  data() {
+    return {
+      name: "",
+    }
+  },
+  // The tab says which form this is. The route's own title shows until the form
+  // has loaded, and stays if it cannot.
+  head() {
+    return this.name ? {title: this.name} : {}
+  },
 })
 </script>
 
@@ -18,7 +28,10 @@ export default defineComponent({
       max-width="640"
       width="100%"
     >
-      <AppRenderedForm :slug="slug" />
+      <AppRenderedForm
+        :slug="slug"
+        @loaded="name = $event.name"
+      />
     </v-card>
   </v-container>
 </template>

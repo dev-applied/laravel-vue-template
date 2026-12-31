@@ -142,5 +142,15 @@ export default {
 <style lang="scss" scoped>
 .v-dialog .v-toolbar-title {
   min-width: calc(100% - 160px);
+  // A title that names a record can run to several lines on a phone. Vuetify
+  // gives the bar a fixed height, which cut off the first line and the last.
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.v-dialog :deep(.v-toolbar__content) {
+  height: auto !important;
+  min-height: 48px;
+  padding-block: 8px;
 }
 </style>

@@ -18,6 +18,16 @@ use Illuminate\Support\Str;
 class SchemaValidator
 {
     /**
+     * A generated key always starts with a letter. One that starts with a digit
+     * is accepted all the same: forms saved before that was so hold keys like
+     * "1st_choice", and renaming a key would put new answers in another column
+     * than the ones already collected.
+     *
+     * `\z`, not `$`, which also matches before a line break at the end.
+     */
+    private const KEY_PATTERN = '/\A[a-z0-9][a-z0-9_]*\z/';
+
+    /**
      * @return list<string> Human-readable problems; empty means valid.
      */
     public function problems(mixed $schema): array
@@ -61,9 +71,10 @@ class SchemaValidator
             //                     the other and nothing about the form would
             //                     look wrong, so this is rejected rather than
             //                     quietly renamed.
-            $key = (string) ($field['key'] ?? '');
+            $key = $field['key'] ?? '';
+            $key = is_scalar($key) ? (string) $key : null;
 
-            if ($key !== '' && ! preg_match('/^[a-z][a-z0-9_]*$/', $key)) {
+            if ($key === null || ($key !== '' && ! preg_match(self::KEY_PATTERN, $key))) {
                 $errors["{$index}.key"][] = "Field {$position} needs a key of lowercase letters, digits and underscores.";
             } elseif ($key !== '' && in_array($key, $keys, true)) {
                 $errors["{$index}.key"][] = "Field {$position} reuses the key [{$key}].";
@@ -75,7 +86,14 @@ class SchemaValidator
                 $errors["{$index}.label"][] = "Field {$position} needs a label.";
             }
 
-            $type = (string) ($field['type'] ?? FieldType::TEXT);
+            foreach (['help' => 'help text', 'placeholder' => 'example answer'] as $property => $name) {
+                if (isset($field[$property]) && ! is_string($field[$property])) {
+                    $errors["{$index}.{$property}"][] = "The {$name} of field {$position} must be text.";
+                }
+            }
+
+            $type = $field['type'] ?? FieldType::TEXT;
+            $type = is_scalar($type) ? (string) $type : get_debug_type($type);
 
             if (! in_array($type, FieldType::ALL, true)) {
                 $errors["{$index}.type"][] = "Field {$position} has an unknown type [{$type}].";
@@ -88,6 +106,10 @@ class SchemaValidator
             }
 
             if ($type === FieldType::NUMBER) {
+                if (isset($field['decimals']) && ! in_array($field['decimals'], [0, 1, 2], true)) {
+                    $errors["{$index}.decimals"][] = "The decimal places of field {$position} must be 0, 1 or 2.";
+                }
+
                 foreach ($this->rangeErrors($field, $position) as $path => $messages) {
                     $errors["{$index}.{$path}"] = $messages;
                 }
@@ -117,9 +139,15 @@ class SchemaValidator
         foreach ($schema as $field) {
             $label = (string) ($field['label'] ?? '');
             $key   = (string) ($field['key'] ?? '');
+            $type  = $field['type'] ?? FieldType::TEXT;
 
             if ($key === '') {
                 $key = Str::snake(Str::slug($label, '_')) ?: 'field';
+
+                // "1st choice" and "2027 budget".
+                if (! ctype_lower($key[0])) {
+                    $key = 'field_'.$key;
+                }
             }
 
             // Deduplicate rather than reject: a builder UI generating keys from
@@ -139,17 +167,35 @@ class SchemaValidator
             $out[] = array_filter([
                 'key'         => $key,
                 'label'       => $label,
-                'type'        => $field['type'] ?? FieldType::TEXT,
+                'type'        => $type,
                 'required'    => (bool) ($field['required'] ?? false),
                 'help'        => $field['help'] ?? null,
                 'placeholder' => $field['placeholder'] ?? null,
-                'options'     => $field['options'] ?? null,
-                'min'         => $field['min'] ?? null,
-                'max'         => $field['max'] ?? null,
+                // Checked on a choice field only, so kept on one only.
+                'options' => in_array($type, FieldType::CHOICE_TYPES, true) ? $this->storedOptions($field['options']) : null,
+                'min'     => $field['min'] ?? null,
+                'max'     => $field['max'] ?? null,
+                // Left out when it was not sent. See FieldType::rulesFor().
+                'decimals' => $type === FieldType::NUMBER ? ($field['decimals'] ?? null) : null,
             ], fn ($v) => $v !== null);
         }
 
         return $out;
+    }
+
+    /**
+     * Labels become text. A stored value keeps its type: answers already hold
+     * it as a number or as true.
+     *
+     * @param  array<int, array<string, mixed>>  $options
+     * @return list<array<string, mixed>>
+     */
+    private function storedOptions(array $options): array
+    {
+        return array_map(
+            fn (array $option): array => [...$option, 'label' => (string) $option['label']],
+            array_values($options),
+        );
     }
 
     /**
@@ -171,14 +217,16 @@ class SchemaValidator
             $choice = $index + 1;
             $label  = is_array($option) ? ($option['label'] ?? null) : null;
             $value  = is_array($option) ? ($option['value'] ?? null) : null;
+            // false is a value to store, though it reads as "" when cast.
+            $hasValue = is_bool($value) || ! $this->isBlank($value);
 
             if ($this->isBlank($label)) {
                 $errors[".{$index}.label"][] = "Choice {$choice} of field {$position} needs a label.";
-            } elseif ($this->isBlank($value)) {
+            } elseif (! $hasValue) {
                 $errors[".{$index}.value"][] = "Choice {$choice} of field {$position} needs a value to store.";
             }
 
-            if ($this->isBlank($value)) {
+            if (! $hasValue) {
                 continue;
             }
 

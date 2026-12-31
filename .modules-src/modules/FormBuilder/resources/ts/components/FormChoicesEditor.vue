@@ -18,7 +18,7 @@ const props = defineProps<{
 const root = ref<HTMLElement>()
 
 // What a choice will store if its box is left empty, shown as the placeholder.
-const generated = computed(() => optionsFromChoices(choices.value).map((option) => option.value))
+const generated = computed(() => optionsFromChoices(choices.value).map((option) => String(option.value)))
 
 const labelErrors = (index: number): string[] => [
   // "Needs at least one choice" has no row of its own. The first one shows it.

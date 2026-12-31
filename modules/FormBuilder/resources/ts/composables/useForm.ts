@@ -5,10 +5,13 @@ export type FieldType =
   'text' | 'textarea' | 'email' | 'number' | 'date' |
   'select' | 'multiselect' | 'radio' | 'checkbox'
 
-export type FormAnswer = string | number | boolean | string[] | null
+/** What a choice stores. The editor makes text; the API and seeders may store a number or true and false. */
+export type ChoiceValue = string | number | boolean
+
+export type FormAnswer = ChoiceValue | ChoiceValue[] | null
 
 export interface FormFieldOption {
-  value: string
+  value: ChoiceValue
   label: string
 }
 
@@ -22,12 +25,16 @@ export interface FormField {
   options?:     FormFieldOption[] | null
   min?:         number | null
   max?:         number | null
+  /** Decimal places a number may have. Missing on forms saved before the setting existed. */
+  decimals?:    number | null
 }
 
-/** Why a form did not load. `gone` is a 404: no such form, a draft, closed, or not open to this visitor. */
+/** Why a form did not load. `missing` covers a draft too: the server answers both the same. */
 export interface FormLoadFailure {
-  gone:    boolean
-  message: string
+  reason:   'missing' | 'closed' | 'sign_in' | 'error'
+  message:  string
+  /** When it closed, for `closed`. */
+  closedAt: string | null
 }
 
 export interface RenderedForm {
@@ -37,6 +44,9 @@ export interface RenderedForm {
   schema:          FormField[]
   successMessage?: string | null
 }
+
+/** Two when nothing is set, which is what every number field took before there was a setting. */
+export const decimalPlaces = (field: {decimals?: number | null}): number => field.decimals ?? 2
 
 /** A field's answer before anyone has touched it. */
 export function blankAnswer(field: FormField): FormAnswer {
@@ -54,6 +64,9 @@ export function blankAnswer(field: FormField): FormAnswer {
  */
 export default function useForm(slug: string) {
   const {$http, $error} = useHttp()
+  // Encoded, because it comes from the address bar: "../../users" in a crafted
+  // link would send a signed-in visitor's request to another endpoint.
+  const endpoint = `/forms/${encodeURIComponent(slug)}`
 
   const form      = shallowRef<RenderedForm | null>(null)
   // Not `unknown`: it is assignable to nothing, so binding an answer into any
@@ -73,12 +86,16 @@ export default function useForm(slug: string) {
     loading.value = true
     failure.value = null
 
-    const response = await $http.get(`/forms/${slug}/render`).catch((e: any) => e)
+    const response = await $http.get(`${endpoint}/render`).catch((e: any) => e)
 
     loading.value = false
     // Kept for the card to show. As a toast alone it left an empty card behind.
     if ($error(response.status, response.data?.message, false, false)) {
-      failure.value = {gone: response.status === 404, message: response.data?.message ?? ""}
+      failure.value = {
+        reason:   response.data?.reason ?? "error",
+        message:  response.data?.message ?? "",
+        closedAt: response.data?.closedAt ?? null,
+      }
       return
     }
 
@@ -94,7 +111,7 @@ export default function useForm(slug: string) {
     errors.value = {}
 
     const response = await $http
-      .post(`/forms/${slug}/submit`, {answers: answers.value})
+      .post(`${endpoint}/submit`, {answers: answers.value})
       .catch((e: any) => e)
 
     submitting.value = false

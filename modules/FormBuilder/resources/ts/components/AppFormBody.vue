@@ -55,6 +55,13 @@ defineEmits<{
       </p>
     </div>
 
+    <p
+      v-if="fields.some((field) => field.required)"
+      class="text-body-small text-medium-emphasis mb-4"
+    >
+      Questions marked <span class="text-error">*</span> are required.
+    </p>
+
     <!--
       A plain v-form. AppServerValidationForm makes the request itself (endpoint,
       method and data are required props), and useForm's submit() already posts
@@ -64,7 +71,7 @@ defineEmits<{
       <AppFormField
         v-for="field in fields"
         :key="field.key"
-        class="mb-3"
+        class="mb-5"
         :error-messages="errors[`answers.${field.key}`]"
         :field="field"
         :model-value="answers[field.key]"

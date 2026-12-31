@@ -1,4 +1,6 @@
-import type {FieldType, FormField, FormFieldOption} from "@modules/FormBuilder/resources/ts/composables/useForm"
+import type {
+  ChoiceValue, FieldType, FormField, FormFieldOption,
+} from "@modules/FormBuilder/resources/ts/composables/useForm"
 
 /*
  * A form's fields while somebody is editing them, and the way to and from the
@@ -10,8 +12,10 @@ import type {FieldType, FormField, FormFieldOption} from "@modules/FormBuilder/r
 export interface EditorChoice {
   uid:   string
   label: string
-  /** What an answer stores. Empty until the author types one or it is saved. */
+  /** What an answer stores, as text. Empty until the author types one or it is saved. */
   value: string
+  /** The same as it was loaded, which may be a number or true. Sent back as such unless `value` was edited. */
+  stored?: ChoiceValue
 }
 
 export interface EditorField {
@@ -26,6 +30,8 @@ export interface EditorField {
   placeholder: string
   min:         number | null
   max:         number | null
+  /** Null on a number field saved before the setting existed, and left that way until the author picks one. */
+  decimals:    number | null
   choices:     EditorChoice[]
 }
 
@@ -57,22 +63,26 @@ export const blankChoice = (): EditorChoice => ({uid: uid(), label: "", value: "
 
 export const blankField = (): EditorField => ({
   uid: uid(), key: "", label: "", type: "text", required: false,
-  help: "", placeholder: "", min: null, max: null, choices: [blankChoice()],
+  help: "", placeholder: "", min: null, max: null, decimals: 0, choices: [blankChoice()],
 })
+
+/** A seeder can store anything here, and one number where text belongs stopped the whole page from drawing. */
+const text = (value: unknown): string => value === null || value === undefined ? "" : String(value)
 
 export function fieldsFromSchema(schema: FormField[] | null | undefined): EditorField[] {
   return (schema ?? []).map((field) => ({
     uid:         uid(),
-    key:         field.key ?? "",
-    label:       field.label ?? "",
+    key:         text(field.key),
+    label:       text(field.label),
     type:        field.type ?? "text",
     required:    !!field.required,
-    help:        field.help ?? "",
-    placeholder: field.placeholder ?? "",
+    help:        text(field.help),
+    placeholder: text(field.placeholder),
     min:         field.min ?? null,
     max:         field.max ?? null,
-    choices:     field.options?.length
-      ? field.options.map((o) => ({uid: uid(), label: o.label ?? "", value: String(o.value ?? "")}))
+    decimals:    field.type === "number" ? field.decimals ?? null : 0,
+    choices:     hasChoices(field.type) && field.options?.length
+      ? field.options.map((o) => ({uid: uid(), label: text(o.label), value: text(o.value), stored: o.value}))
       : [blankChoice()],
   }))
 }
@@ -95,6 +105,7 @@ export function optionsFromChoices(choices: EditorChoice[]): FormFieldOption[] {
   return choices.map((choice) => {
     const label = choice.label.trim()
     const typed = choice.value.trim()
+    if (choice.stored !== undefined && choice.value === text(choice.stored)) return {value: choice.stored, label}
     // A blank row is sent, not dropped, so the server's answer about the third
     // choice is about the third row on screen.
     if (typed || !label) return {value: typed, label}
@@ -121,6 +132,7 @@ export function schemaFromFields(fields: EditorField[]): Partial<FormField>[] {
     ...(hasChoices(field.type) ? {options: optionsFromChoices(field.choices)} : {}),
     ...(field.type === "number" && field.min !== null ? {min: field.min} : {}),
     ...(field.type === "number" && field.max !== null ? {max: field.max} : {}),
+    ...(field.type === "number" && field.decimals !== null ? {decimals: field.decimals} : {}),
   }))
 }
 

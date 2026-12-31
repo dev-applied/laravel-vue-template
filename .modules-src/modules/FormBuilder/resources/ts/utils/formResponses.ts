@@ -34,7 +34,31 @@ export function askedAs(response: FormResponse, field: FormField): string | null
   return answer && answer.label !== field.label ? answer.label : null
 }
 
-/** Answers to questions since taken off the form, which have no column. */
-export function removedAnswers(response: FormResponse, fields: FormField[]): ResponseAnswer[] {
-  return response.answers.filter((answer) => answer.display !== null && !fields.some((field) => field.key === answer.key))
+/** The response split by whether the form still asks the question. Those it no longer asks have no column. */
+export function splitAnswers(response: FormResponse, fields: FormField[]): {current: ResponseAnswer[], removed: ResponseAnswer[]} {
+  const asked = new Set(fields.map((field) => field.key))
+
+  return {
+    current: response.answers.filter((answer) => asked.has(answer.key)),
+    removed: response.answers.filter((answer) => !asked.has(answer.key)),
+  }
+}
+
+/** What people actually answered among the questions since taken off the form. */
+export const removedAnswers = (response: FormResponse, fields: FormField[]): ResponseAnswer[] =>
+  splitAnswers(response, fields).removed.filter((answer) => answer.display !== null)
+
+// The Sent column, the button at the end, and one question, in pixels. A
+// question gets room for an ordinary email address on one line.
+const SENT = 184
+const ACTION = 64
+export const QUESTION = 176
+
+/**
+ * How many questions fit side by side in a table this wide. The rest are read
+ * by opening a response: a table that scrolled sideways inside itself looked
+ * complete with half its columns out of sight.
+ */
+export function questionsThatFit(width: number, questions: number): number {
+  return Math.min(questions, Math.max(1, Math.floor((width - SENT - ACTION) / QUESTION)))
 }

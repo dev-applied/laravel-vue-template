@@ -54,8 +54,12 @@ A definition is a list of fields:
 
 Types: `text`, `textarea`, `email`, `number`, `date`, `select`, `multiselect`,
 `radio`, `checkbox`. Every field may also have `help`. `text`, `textarea` and
-`email` draw a `placeholder`, and `number` takes `min` and `max`. A required
-`checkbox` has to be ticked.
+`email` draw a `placeholder`. A required `checkbox` has to be ticked. `number`
+takes `min`, `max` and `decimals` (0, 1 or 2). Without `decimals` the page takes
+two and the server any number, which is how forms saved before the setting
+existed go on working. The editor gives a new number field 0.
+
+A choice's `value` may be text, a number, or true and false. Its type is kept.
 
 People build this at `/admin/forms/new`. The JSON is what the API stores and
 what a seeder writes.
@@ -106,15 +110,27 @@ answers in a different column from the old ones.
 **A response reads in the words it was answered in.** `labelled()` returns
 `display` beside `value`: "Small" rather than `s`, taken from the snapshot, so
 renaming a choice later does not change what people said. On the responses page
-a question reworded since shows "Asked as", and answers to a removed field are
-counted in the row and listed when the response is opened.
+a question reworded since shows "Asked as". The table has a column for as many
+questions as fit, in form order, and says how many it shows. Opening a response
+lists every answer, with those to removed fields under a heading of their own,
+which the row links to.
 
 **Signed in means the `sanctum` guard.** The render and submit routes sit
 outside `auth:sanctum`, so they ask for that guard by name. `$request->user()`
 there reads the `web` guard, which never sees a bearer token.
 
-**An unpublished form is a 404, not a 403.** Whether a draft exists at a
-guessable slug is not public information.
+**A form that will not open says why, except when it is a draft.** Always a 404,
+with a `reason`: `missing`, `closed` (with `closedAt`) or `sign_in`. A draft
+answers exactly as an address with no form, because whether one exists at a
+guessable slug is not public information. A members-only form does tell a
+signed-out visitor to sign in, so someone who already has its address learns
+that it exists. That was weighed and accepted: without it, people sent a real
+link had no way to know what to do.
+
+**A generated key starts with a letter, and an older one that does not still
+saves.** "1st choice" becomes `field_1st_choice`. Forms saved before that hold
+`1st_choice`, which is accepted as it is: a renamed key would put new answers in
+another column than the old ones.
 
 **The render endpoint sends a projection, not the model.** A draft's internal
 fields and its author are nobody else's business.
@@ -124,8 +140,8 @@ fields and its author are nobody else's business.
 ## Frontend
 
 - `AppRenderedForm` — registered globally. Props: `slug`, `showTitle`. Emits
-  `submitted`. Shows the success message once sent, and "This form is not
-  available" when the form cannot be opened.
+  `loaded` (with the form) and `submitted`. Shows the success message once sent,
+  and why when the form cannot be opened, with a Sign in button where that helps.
 - `AppFormBody`: what a form looks like. The real form and the preview are both
   drawn by it.
 - `AppFormField` — one field, rendered with the kernel's field components, so a

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\FormBuilder\Http\Controllers;
 
-use App\Exceptions\AppException;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -54,7 +54,12 @@ class FormSubmissionController extends Controller
 
             $rules['answers.'.$key]                = FieldType::rulesFor($field);
             $messages['answers.'.$key.'.required'] = ($field['label'] ?? $key).' is required.';
-            $messages['answers.'.$key.'.accepted'] = ($field['label'] ?? $key).' is required.';
+            $messages['answers.'.$key.'.accepted'] = 'Tick “'.($field['label'] ?? $key).'” to continue.';
+            $messages['answers.'.$key.'.decimal']  = ($field['label'] ?? $key).match ($field['decimals'] ?? null) {
+                0       => ' must be a whole number.',
+                1       => ' can have 1 decimal place at most.',
+                default => ' can have 2 decimal places at most.',
+            };
             // Every other message names the field too, and "answers.age_years"
             // means nothing to the person filling it in.
             $attributes['answers.'.$key] = $field['label'] ?? $key;
@@ -95,6 +100,7 @@ class FormSubmissionController extends Controller
     {
         $submissions = $form->submissions()
             ->with('user')
+            ->latest()
             ->latest('id')
             ->vuetifyPaginate();
 
@@ -126,29 +132,36 @@ class FormSubmissionController extends Controller
     {
         $form = Form::query()->where('slug', $slug)->first();
 
-        // One answer, whatever the reason.
-        //
-        // A 404 for "no such form" beside a 401 for "private form, sign in"
-        // let an anonymous caller enumerate internal form slugs by the status
-        // code alone — and the slugs are the leak: nobody needs the contents of
-        // `exec-comp-review-2026` to learn something from its existence.
-        //
-        // The message carries the sign-in hint so a real visitor arriving
-        // signed-out on a legitimate private link still knows what to do. That
-        // costs the prober nothing, because they get it too.
-        $unavailable = new AppException(
-            'That form is not available. If you were sent a link to it, sign in and try again.',
-            404
-        );
-
-        if ($form === null || ! $form->isOpen()) {
-            throw $unavailable;
+        // A draft answers exactly as a wrong address does: whether one exists
+        // at a guessable slug is nobody's business.
+        if ($form === null || ! $form->is_published) {
+            throw $this->unavailable('missing', 'There is no form at this address.');
         }
 
+        // Before the closing date, so a signed-out visitor learns only that a
+        // members-only form exists. Telling them that much is deliberate:
+        // someone who was sent the link has to know to sign in.
         if (! $form->is_public && $this->visitor($request) === null) {
-            throw $unavailable;
+            throw $this->unavailable('sign_in', 'Sign in to open this form.');
+        }
+
+        if (! $form->isOpen()) {
+            // As an instant. The page writes the date in the visitor's own zone.
+            throw $this->unavailable('closed', 'This form has closed.', [
+                'closedAt' => $form->closes_at?->toIso8601String(),
+            ]);
         }
 
         return $form;
+    }
+
+    /**
+     * Always a 404. `reason` tells the page which case it is.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function unavailable(string $reason, string $message, array $extra = []): HttpResponseException
+    {
+        return new HttpResponseException(response()->json(['message' => $message, 'reason' => $reason, ...$extra], 404));
     }
 }

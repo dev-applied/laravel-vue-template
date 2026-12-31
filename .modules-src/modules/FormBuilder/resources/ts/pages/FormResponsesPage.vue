@@ -1,12 +1,12 @@
 <script lang="ts">
-import {defineComponent} from "vue"
+import {defineComponent, markRaw} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppPageHeader from "@/components/AppPageHeader.vue"
 import AppPaginationTable from "@/components/AppPaginationTable.vue"
 import FormResponseDialog from "@modules/FormBuilder/resources/ts/components/FormResponseDialog.vue"
 import type {FormField} from "@modules/FormBuilder/resources/ts/composables/useForm"
 import {
-  answerTo, askedAs, removedAnswers, submittedAt, type FormResponse,
+  answerTo, askedAs, QUESTION, questionsThatFit, removedAnswers, submittedAt, type FormResponse,
 } from "@modules/FormBuilder/resources/ts/utils/formResponses"
 
 /** What people sent, one row per response, newest first. */
@@ -24,26 +24,50 @@ export default defineComponent({
       loadError: null as string | null,
       reading:   null as FormResponse | null,
       dialog:    false,
+      // Opened from the "removed field" button, so the dialog starts there.
+      showRemoved: false,
+      width:       0,
+      observer:    null as ResizeObserver | null,
     }
   },
   computed: {
+    questions(): FormField[] {
+      return this.form?.schema ?? []
+    },
+    // On a phone a row stacks its answers, so all of them fit.
+    columns(): FormField[] {
+      return this.$vuetify.display.xs
+        ? this.questions
+        : this.questions.slice(0, questionsThatFit(this.width, this.questions.length))
+    },
     headers(): Record<string, unknown>[] {
-      // When it was sent and the button that opens it stay put while the
-      // answers between them scroll. On a phone the row stacks and none do.
-      const pin = (side: "start" | "end") => this.$vuetify.display.xs ? {} : {fixed: side}
-
       return [
-        {title: "Sent", key: "createdAt", sortable: false, nowrap: true, ...pin("start")},
+        {title: "Sent", key: "createdAt", sortable: false},
         // Prefixed: a field's own key could be "actions".
-        ...(this.form?.schema ?? []).map((field) => ({
-          title: field.label, key: `answer-${field.key}`, sortable: false, minWidth: 140,
+        ...this.columns.map((field) => ({
+          title: field.label, key: `answer-${field.key}`, sortable: false, minWidth: QUESTION,
         })),
-        {title: "", key: "actions", sortable: false, align: "end" as const, width: 64, ...pin("end")},
+        {title: "", key: "actions", sortable: false, align: "end" as const, width: 64},
       ]
     },
   },
   async created() {
     await this.load()
+  },
+  mounted() {
+    // The side menu opens and closes without the window changing size, so this
+    // follows the room the table has.
+    const area = this.$refs.area as HTMLElement
+    this.width = area.offsetWidth
+    if (typeof ResizeObserver === "undefined") return
+
+    this.observer = markRaw(new ResizeObserver(() => {
+      this.width = area.offsetWidth
+    }))
+    this.observer.observe(area)
+  },
+  beforeUnmount() {
+    this.observer?.disconnect()
   },
   methods: {
     answerTo, askedAs, submittedAt,
@@ -64,13 +88,14 @@ export default defineComponent({
       this.form = response.data
     },
     removedNote(response: FormResponse): string | null {
-      const count = removedAnswers(response, this.form?.schema ?? []).length
+      const count = removedAnswers(response, this.questions).length
       if (!count) return null
 
-      return `+ ${count} ${count === 1 ? "answer" : "answers"} to removed fields`
+      return count === 1 ? "See 1 answer to a removed field" : `See ${count} answers to removed fields`
     },
-    read(response: FormResponse) {
+    read(response: FormResponse, showRemoved = false) {
       this.reading = response
+      this.showRemoved = showRemoved
       this.dialog = true
     },
     onRowClick(_event: PointerEvent, {item}: {item: FormResponse}) {
@@ -101,8 +126,12 @@ export default defineComponent({
       </template>
     </AppPageHeader>
 
+    <!-- Always here, so its width is known before the table is drawn. -->
+    <div ref="area" />
+
     <v-progress-circular
       v-if="loading"
+      aria-label="Loading"
       class="d-block mx-auto mt-12"
       indeterminate
     />
@@ -133,10 +162,17 @@ export default defineComponent({
       </AppEmptyState>
     </v-card>
 
+    <p
+      v-else-if="columns.length < questions.length"
+      class="text-body-medium text-medium-emphasis mb-2"
+    >
+      Showing the first {{ columns.length }} of {{ questions.length }} questions. Open a response to read every answer.
+    </p>
+
     <!-- mobile-breakpoint: under 600px each row stacks its columns. A form can
          have many, and as a table most sat off the edge of a phone. -->
     <AppPaginationTable
-      v-else-if="form"
+      v-if="form"
       :endpoint="`forms/${id}/submissions`"
       :headers="headers"
       :items-per-page="25"
@@ -145,24 +181,26 @@ export default defineComponent({
     >
       <template #[`item.createdAt`]="{item}">
         <div class="py-2">
-          {{ submittedAt(item) }}
+          <span class="text-no-wrap">{{ submittedAt(item) }}</span>
           <div
             v-if="item.user"
-            class="text-body-small text-medium-emphasis"
+            class="text-body-small text-medium-emphasis response-cell"
           >
             by {{ item.user.email }}
           </div>
-          <div
+          <button
             v-if="removedNote(item)"
-            class="text-body-small text-medium-emphasis"
+            class="removed-note text-body-small text-primary"
+            type="button"
+            @click.stop="read(item, true)"
           >
             {{ removedNote(item) }}
-          </div>
+          </button>
         </div>
       </template>
 
       <template
-        v-for="field in form.schema"
+        v-for="field in columns"
         :key="field.key"
         #[`item.answer-${field.key}`]="{item}"
       >
@@ -208,24 +246,20 @@ export default defineComponent({
 
     <FormResponseDialog
       v-model="dialog"
+      :fields="questions"
       :response="reading"
+      :show-removed="showRemoved"
     />
   </v-container>
 </template>
 
 <style lang="scss" scoped>
-/* `break-word`, not `anywhere`: that let the column shrink to a few letters and
-   split every email address in two. The width stops one long unbroken answer
-   from taking the whole table. */
+/* A long unbroken answer breaks instead of widening its column, so the table
+   always fits. The columns' own minimum width keeps ordinary words and email
+   addresses whole. */
 .response-cell {
   max-width: 20rem;
-  overflow-wrap: break-word;
-
-  /* Stacked on a phone there is no column to shrink, and one long unbroken
-     answer pushed every value on the page past the right edge. */
-  .v-data-table__tr--mobile & {
-    overflow-wrap: anywhere;
-  }
+  overflow-wrap: anywhere;
 
   /* Three lines, so one long answer does not push the rest of the list off the
      screen. The whole of it is one click away. */
@@ -235,6 +269,20 @@ export default defineComponent({
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+  }
+}
+
+.removed-note {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+
+  &:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
   }
 }
 </style>

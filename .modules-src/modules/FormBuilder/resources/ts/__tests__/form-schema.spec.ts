@@ -9,7 +9,7 @@ const allTypes: FormField[] = [
   {key: "full_name", label: "Full name", type: "text", required: true, help: "As on your ID", placeholder: "Jane Doe"},
   {key: "about", label: "About", type: "textarea", required: false},
   {key: "email", label: "Email", type: "email", required: true},
-  {key: "age", label: "Age", type: "number", required: false, min: 0, max: 99},
+  {key: "age", label: "Age", type: "number", required: false, min: 0, max: 99, decimals: 2},
   {key: "start", label: "Start", type: "date", required: false},
   {key: "size", label: "Size", type: "select", required: false, options: [{value: "s", label: "Small"}]},
   {key: "days", label: "Days", type: "multiselect", required: false, options: [{value: "mon", label: "Monday"}]},
@@ -28,6 +28,48 @@ describe("form schema editing", () => {
   it("keeps a minimum of zero", () => {
     expect(schemaFromFields([field({label: "Age", type: "number", min: 0, max: null})])[0]).toMatchObject({min: 0})
     expect(schemaFromFields([field({label: "Age", type: "number", min: 0, max: null})])[0]).not.toHaveProperty("max")
+  })
+
+  it("sends a choice's stored number or true back as it was, until its value is edited", () => {
+    const options = [{value: 5, label: "Five"}, {value: true, label: "Yes"}, {value: false, label: "No"}, {value: 2.5, label: "Half"}]
+    const [pick] = fieldsFromSchema([{key: "pick", label: "Pick", type: "select", required: false, options}])
+    pick.choices[0].label = "Exactly five"
+    pick.choices[3].value = "2.75"
+
+    expect(schemaFromFields([pick])[0].options).toEqual([
+      {value: 5, label: "Exactly five"}, {value: true, label: "Yes"}, {value: false, label: "No"}, {value: "2.75", label: "Half"},
+    ])
+  })
+
+  it("starts a new field on whole numbers", () => {
+    expect(schemaFromFields([field({label: "Age", type: "number"})])[0]).toMatchObject({decimals: 0})
+  })
+
+  it("does not set decimal places on a number field saved without them", () => {
+    const old: FormField = {key: "hours", label: "Hours", type: "number", required: false}
+    const [hours] = fieldsFromSchema([old])
+    expect(schemaFromFields([hours])).toEqual([old])
+
+    hours.decimals = 1
+    expect(schemaFromFields([hours])[0]).toMatchObject({decimals: 1})
+  })
+
+  it("treats a saved text field turned into a number as new", () => {
+    const [name] = fieldsFromSchema([{key: "name", label: "Name", type: "text"}])
+    name.type = "number"
+    expect(schemaFromFields([name])[0]).toMatchObject({decimals: 0})
+  })
+
+  it("opens a seeded definition that holds something other than text", () => {
+    const seeded = [
+      {key: 7, label: 2027, type: "text", help: 5, placeholder: true, options: "abc"},
+      {key: "age", label: "Age", type: "select", options: [{value: 18, label: 18}]},
+    ] as unknown as FormField[]
+
+    expect(schemaFromFields(fieldsFromSchema(seeded))).toEqual([
+      {key: "7", label: "2027", type: "text", required: false, help: "5", placeholder: "true"},
+      {key: "age", label: "Age", type: "select", required: false, options: [{value: 18, label: "18"}]},
+    ])
   })
 
   it("leaves the key out of a new field, so the server makes one from the label", () => {

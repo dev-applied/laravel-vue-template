@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Sanctum\NewAccessToken;
 use Modules\FormBuilder\Models\Form;
 use Modules\FormBuilder\Models\FormSubmission;
+use Modules\FormBuilder\Support\SchemaValidator;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -151,30 +154,72 @@ test('a non-public form requires signing in', function () {
     $this->actingAs($this->user)->getJson('/api/v1/forms/internal/render')->assertOk();
 });
 
-test('an anonymous caller cannot tell a private form from one that does not exist', function () {
-    // A 404 for "no such form" beside a 401 for "private, sign in" let anyone
-    // enumerate internal form slugs by status code alone — and the slug is the
-    // leak: nobody needs the contents of `exec-comp-review-2026` to learn
-    // something from knowing it exists.
-    Form::factory()->create(['slug' => 'exec-comp-review-2026']);
+test('a draft answers exactly as an address with no form does', function () {
+    // Whether a draft exists at a guessable slug is still nobody's business,
+    // down to the body, or that becomes the oracle instead of the status.
+    Form::factory()->draft()->publicForm()->create(['slug' => 'secret']);
 
-    $private = $this->getJson('/api/v1/forms/exec-comp-review-2026/render')->assertNotFound();
-    $absent  = $this->getJson('/api/v1/forms/no-such-form-at-all/render')->assertNotFound();
+    $draft  = $this->getJson('/api/v1/forms/secret/render')->assertNotFound();
+    $absent = $this->getJson('/api/v1/forms/no-such-form-at-all/render')->assertNotFound();
 
-    // Identical down to the message, or the body becomes the oracle instead.
-    expect($private->json('message'))->toBe($absent->json('message'));
+    expect($draft->json())->toBe($absent->json())
+        ->and($draft->json())->toBe(['message' => 'There is no form at this address.', 'reason' => 'missing']);
 });
 
-test('the refusal still tells a real visitor what to do', function () {
-    // The cost of collapsing the two is that someone arriving signed-out on a
-    // legitimate private link is told "not available". The message carries the
-    // sign-in hint so they are not stuck — and it costs the prober nothing,
-    // because they receive exactly the same sentence.
+test('a closed form says so and when it closed', function () {
+    $form = Form::factory()->publicForm()->closed()->create(['slug' => 'late']);
+
+    foreach ([$this->getJson('/api/v1/forms/late/render'), $this->postJson('/api/v1/forms/late/submit', ['answers' => []])] as $response) {
+        $response->assertNotFound()->assertExactJson([
+            'message'  => 'This form has closed.',
+            'reason'   => 'closed',
+            'closedAt' => $form->closes_at->toIso8601String(),
+        ]);
+    }
+});
+
+test('a members-only form asks a signed-out visitor to sign in', function () {
+    // Also when it has closed: whoever is not signed in learns that the form
+    // exists and nothing more about it.
     Form::factory()->create(['slug' => 'internal']);
+    Form::factory()->closed()->create(['slug' => 'internal-closed']);
 
-    expect($this->getJson('/api/v1/forms/internal/render')->json('message'))
-        ->toContain('sign in');
+    foreach (['internal', 'internal-closed'] as $slug) {
+        $this->getJson("/api/v1/forms/{$slug}/render")
+            ->assertNotFound()
+            ->assertExactJson(['message' => 'Sign in to open this form.', 'reason' => 'sign_in']);
+    }
 });
+
+test('a token that is deleted, expired or malformed does not open a members-only form', function (Closure $break) {
+    Form::factory()->create(['slug' => 'internal']);
+    $token   = $this->user->createToken('test');
+    $answers = ['answers' => ['full_name' => 'Jane', 'email' => 'jane@example.com']];
+
+    // The token works first, so a refusal below is about what happened to it.
+    $this->withToken($token->plainTextToken)->getJson('/api/v1/forms/internal/render')->assertOk();
+    app('auth')->forgetGuards();
+
+    $broken = $break($token);
+
+    $this->withToken($broken)->getJson('/api/v1/forms/internal/render')->assertNotFound()->assertJsonPath('reason', 'sign_in');
+    $this->withToken($broken)->postJson('/api/v1/forms/internal/submit', $answers)->assertNotFound()->assertJsonPath('reason', 'sign_in');
+
+    expect(FormSubmission::count())->toBe(0);
+})->with([
+    'deleted' => [function (NewAccessToken $token) {
+        $token->accessToken->delete();
+
+        return $token->plainTextToken;
+    }],
+    'expired' => [function (NewAccessToken $token) {
+        $token->accessToken->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        return $token->plainTextToken;
+    }],
+    'malformed'      => [fn (NewAccessToken $token) => 'not-a-token'],
+    'another secret' => [fn (NewAccessToken $token) => $token->accessToken->getKey().'|'.str_repeat('a', 48)],
+]);
 
 test('a valid submission is stored', function () {
     Form::factory()->publicForm()->create(['slug' => 'intake']);
@@ -529,7 +574,7 @@ test('a required checkbox has to be ticked', function () {
 
     $this->postJson('/api/v1/forms/consent/submit', ['answers' => ['agreed' => false]])
         ->assertStatus(422)
-        ->assertJsonPath('errors', ['answers.agreed' => ['I agree is required.']]);
+        ->assertJsonPath('errors', ['answers.agreed' => ['Tick “I agree” to continue.']]);
 });
 
 test('an optional checkbox can be left unticked', function () {
@@ -629,4 +674,256 @@ test('one form is read through the same gate as the list', function () {
 
     $this->actingAs($this->user)->getJson("/api/v1/forms/{$form->id}")->assertForbidden();
     $this->actingAs($this->user)->putJson("/api/v1/forms/{$form->id}", ['name' => 'X'])->assertForbidden();
+});
+
+test('a field saves again from the edit page whatever its label starts with', function (string $label, string $key) {
+    $id = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Digits', 'schema' => [['label' => $label, 'type' => 'text', 'required' => false]]])
+        ->assertCreated()
+        ->json('id');
+
+    $form = $this->getJson("/api/v1/forms/{$id}")->assertOk()->json();
+    expect($form['schema'][0]['key'])->toBe($key);
+
+    // What the edit page sends back when nothing was changed.
+    $payload = Arr::only($form, ['name', 'description', 'success_message', 'is_published', 'is_public', 'closes_at', 'schema']);
+
+    $this->putJson("/api/v1/forms/{$id}", $payload)->assertOk()->assertJsonPath('schema.0.key', $key);
+})->with([
+    ['1st choice', 'field_1st_choice'],
+    ['2027 budget', 'field_2027_budget'],
+    ['#1 priority', 'field_1_priority'],
+    ['2027', 'field_2027'],
+    ['***', 'field'],
+    ['Full name', 'full_name'],
+]);
+
+test('a form already stored with a key that starts with a digit can still be edited', function () {
+    // Forms saved before generated keys were prefixed. Their key has to stay as
+    // it is, or new answers would land in another column than the old ones.
+    $schema = [['key' => '1st_choice', 'label' => '1st choice', 'type' => 'text', 'required' => false]];
+    $form   = Form::factory()->create(['schema' => $schema]);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/v1/forms/{$form->id}", ['name' => 'Renamed', 'schema' => $schema])
+        ->assertOk()
+        ->assertJsonPath('schema', $schema);
+});
+
+test('a choice can be picked whatever characters its value holds', function (string $type) {
+    // A backslash at the end of one value also swallowed the next choice.
+    $values = ['C:\\', 'after it', '5" pipe', "O'Brien, Jr.", '\\"both\\"'];
+
+    Form::factory()->publicForm()->create([
+        'slug'   => 'pick',
+        'schema' => [[
+            'key'     => 'pick', 'label' => 'Pick', 'type' => $type, 'required' => true,
+            'options' => array_map(fn (string $value) => ['value' => $value, 'label' => $value], $values),
+        ]],
+    ]);
+
+    $answers = $type === 'multiselect' ? [...array_map(fn (string $value) => [$value], $values), $values] : $values;
+
+    foreach ($answers as $answer) {
+        $this->postJson('/api/v1/forms/pick/submit', ['answers' => ['pick' => $answer]])->assertCreated();
+        expect(FormSubmission::latest('id')->first()->answers['pick'])->toBe($answer);
+    }
+
+    $undeclared = $type === 'multiselect' ? ['C:'] : 'C:';
+    $this->postJson('/api/v1/forms/pick/submit', ['answers' => ['pick' => $undeclared]])->assertStatus(422);
+})->with(['select', 'radio', 'multiselect']);
+
+test('a choice that stores a number or true or false can be sent', function (string $type, array $values) {
+    // The API and seeders store these. The page sends the value back with its
+    // type, and "must be a string" refused every one of them.
+    $form = Form::factory()->publicForm()->create([
+        'slug'   => 'typed',
+        'schema' => [[
+            'key'     => 'pick', 'label' => 'Pick', 'type' => $type, 'required' => true,
+            'options' => array_map(fn (mixed $value) => ['value' => $value, 'label' => 'Label '.json_encode($value)], $values),
+        ]],
+    ]);
+
+    foreach ($values as $value) {
+        $this->postJson('/api/v1/forms/typed/submit', ['answers' => ['pick' => $type === 'multiselect' ? [$value] : $value]])
+            ->assertCreated();
+
+        $this->actingAs($this->user)
+            ->getJson("/api/v1/forms/{$form->id}/submissions")
+            ->assertJsonPath('data.0.answers.0.display', 'Label '.json_encode($value));
+    }
+
+    // Letting go of `string` must not let anything else in.
+    foreach ([99, 'other', ['nested' => ['x']], [[1]]] as $undeclared) {
+        $this->postJson('/api/v1/forms/typed/submit', ['answers' => ['pick' => $undeclared]])->assertStatus(422);
+    }
+
+    // The same definition saves through the API, false included.
+    $this->actingAs($this->user)
+        ->putJson("/api/v1/forms/{$form->id}", ['schema' => $form->schema])
+        ->assertOk()
+        ->assertJsonPath('schema.0.options.0.value', $values[0]);
+})->with(['select', 'radio', 'multiselect'])->with([
+    'numbers'  => [[5, 0, 2.5, 2.7]],
+    'booleans' => [[false, true]],
+]);
+
+test('a key or type that is not text is refused, not a server error', function (string $property, mixed $value, string $message) {
+    $schema = [[...['key' => 'a', 'label' => 'A', 'type' => 'text'], $property => $value]];
+    $form   = Form::factory()->create();
+
+    $this->actingAs($this->user);
+
+    foreach ([
+        $this->postJson('/api/v1/forms', ['name' => 'Bad', 'schema' => $schema]),
+        $this->putJson("/api/v1/forms/{$form->id}", ['schema' => $schema]),
+    ] as $response) {
+        $response->assertStatus(422)->assertExactJson([
+            'message' => $message,
+            'errors'  => ["schema.0.{$property}" => [$message]],
+        ]);
+    }
+})->with([
+    'key, a list'     => ['key', ['a'], 'Field 1 needs a key of lowercase letters, digits and underscores.'],
+    'key, an object'  => ['key', ['a' => 'b'], 'Field 1 needs a key of lowercase letters, digits and underscores.'],
+    'type, a list'    => ['type', ['text'], 'Field 1 has an unknown type [array].'],
+    'type, an object' => ['type', ['a' => 'b'], 'Field 1 has an unknown type [array].'],
+]);
+
+test('help text and an example answer have to be text', function (string $property, string $name, mixed $value) {
+    // The page draws both by treating them as text, and threw on anything
+    // else, on the public form too.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Bad', 'schema' => [['label' => 'A', 'type' => 'text', $property => $value]]])
+        ->assertStatus(422)
+        ->assertJsonPath('errors', ["schema.0.{$property}" => ["The {$name} of field 1 must be text."]]);
+})->with([['help', 'help text'], ['placeholder', 'example answer']])->with([
+    'a number' => [5],
+    'a list'   => [['a']],
+    'true'     => [true],
+]);
+
+test('a choice label sent as a number is stored as text', function () {
+    // The editor trims labels, so a number there broke the edit page.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Ages', 'schema' => [
+            ['label' => 'Age', 'type' => 'select', 'options' => [['value' => 18, 'label' => 18]]],
+        ]])
+        ->assertCreated()
+        ->assertJsonPath('schema.0.options', [['value' => 18, 'label' => '18']]);
+});
+
+test('choices sent on a field that has none are not kept', function () {
+    // Nothing checks them there, and the edit page reads them when it opens.
+    $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Odd', 'schema' => [['label' => 'A', 'type' => 'text', 'options' => 'abc']]])
+        ->assertCreated()
+        ->assertJsonMissingPath('schema.0.options');
+});
+
+test('a key with a line break at the end is not the same key without it', function () {
+    // Straight at the validator: the API trims strings before they get here.
+    expect(app(SchemaValidator::class)->errors([
+        ['key' => 'name', 'label' => 'A', 'type' => 'text'],
+        ['key' => "name\n", 'label' => 'B', 'type' => 'text'],
+    ]))->toHaveKey('1.key');
+});
+
+test('a long name still gets a slug that fits', function (string $name) {
+    $this->actingAs($this->user);
+
+    foreach (range(1, 3) as $_) {
+        $slug = $this->postJson('/api/v1/forms', ['name' => $name, 'schema' => [['label' => 'A', 'type' => 'text']]])
+            ->assertCreated()
+            ->json('slug');
+
+        expect(mb_strlen($slug))->toBeLessThanOrEqual(255)
+            ->and($slug)->toMatch('/^[a-z0-9]+(-[a-z0-9]+)*$/');
+    }
+
+    expect(Form::distinct()->count('slug'))->toBe(3);
+})->with([
+    '@ becomes "at"'     => [str_repeat('@', 100)],
+    'one letter to two'  => [str_repeat('ß', 255)],
+    'exactly the column' => [str_repeat('a', 255)],
+]);
+
+test('a closing date the column cannot hold is refused, not a server error', function (string $date, int $status) {
+    $response = $this->actingAs($this->user)->postJson('/api/v1/forms', [
+        'name'      => 'Dates',
+        'schema'    => [['label' => 'A', 'type' => 'text']],
+        'closes_at' => $date,
+    ])->assertStatus($status);
+
+    if ($status === 422) {
+        $response->assertJsonValidationErrors('closes_at');
+    }
+})->with([
+    'the last day that fits'   => ['2038-01-18T23:59:59.999Z', 201],
+    'one day later'            => ['2038-01-20T05:59:59.999Z', 422],
+    'far in the future'        => ['2100-01-01T05:59:59.999Z', 422],
+    'before the column starts' => ['1960-05-01T05:59:59.999Z', 422],
+]);
+
+test('responses are ordered by when they were sent', function () {
+    // Imported or backdated rows get the newest ids.
+    $form = Form::factory()->create();
+    $send = fn (string $name, string $at) => tap(new FormSubmission([
+        'form_id' => $form->id, 'answers' => ['full_name' => $name], 'schema_snapshot' => $form->schema,
+    ]), fn (FormSubmission $s) => $s->forceFill(['created_at' => $at])->save());
+
+    $send('today', '2027-03-02 10:00:00');
+    $send('same second, sent after', '2027-03-02 10:00:00');
+    $send('last week', '2027-02-23 10:00:00');
+
+    $rows = $this->actingAs($this->user)->getJson("/api/v1/forms/{$form->id}/submissions")->assertOk()->json('data');
+
+    expect(array_map(fn (array $row) => $row['answers'][0]['value'], $rows))
+        ->toBe(['same second, sent after', 'today', 'last week']);
+});
+
+test('a number field takes the decimal places it is set to', function (?int $decimals, array $accepted, array $refused, ?string $message) {
+    Form::factory()->publicForm()->create([
+        'slug'   => 'hours',
+        'schema' => [array_filter([
+            'key' => 'hours', 'label' => 'Hours', 'type' => 'number', 'decimals' => $decimals,
+        ], fn (mixed $value) => $value !== null)],
+    ]);
+
+    foreach ($accepted as $answer) {
+        $this->postJson('/api/v1/forms/hours/submit', ['answers' => ['hours' => $answer]])->assertCreated();
+        expect(FormSubmission::latest('id')->first()->answers['hours'])->toEqual($answer);
+    }
+
+    foreach ($refused as $answer) {
+        $this->postJson('/api/v1/forms/hours/submit', ['answers' => ['hours' => $answer]])
+            ->assertStatus(422)
+            ->assertJsonPath('errors', ['answers.hours' => [$message]]);
+    }
+})->with([
+    // Saved before the setting existed. It must go on taking what it took.
+    'not set, an older form' => [null, [42, 1.25, 1.255], [], null],
+    'none'                   => [0, [42, -3], [1.5], 'Hours must be a whole number.'],
+    'one'                    => [1, [42, 1.5], [1.25], 'Hours can have 1 decimal place at most.'],
+    'two'                    => [2, [42, 1.5, 1.25], [1.255], 'Hours can have 2 decimal places at most.'],
+]);
+
+test('the decimal places of a number field are 0, 1 or 2', function (mixed $decimals, int $status) {
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Hours', 'schema' => [['label' => 'Hours', 'type' => 'number', 'decimals' => $decimals]]])
+        ->assertStatus($status);
+
+    $status === 201
+        ? $response->assertJsonPath('schema.0.decimals', $decimals)
+        : $response->assertJsonPath('errors', ['schema.0.decimals' => ['The decimal places of field 1 must be 0, 1 or 2.']]);
+})->with([[0, 201], [1, 201], [2, 201], [3, 422], [-1, 422], ['two', 422], [[1], 422]]);
+
+test('a number field saved without the setting does not gain one', function () {
+    $schema = [['key' => 'hours', 'label' => 'Hours', 'type' => 'number', 'required' => false]];
+    $form   = Form::factory()->create(['schema' => $schema]);
+
+    $this->actingAs($this->user)
+        ->putJson("/api/v1/forms/{$form->id}", ['schema' => $schema])
+        ->assertOk()
+        ->assertJsonPath('schema', $schema);
 });

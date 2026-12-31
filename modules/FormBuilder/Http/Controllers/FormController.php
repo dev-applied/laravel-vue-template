@@ -78,7 +78,11 @@ class FormController extends Controller
             'success_message' => ['nullable', 'string', 'max:255'],
             'is_published'    => ['sometimes', 'boolean'],
             'is_public'       => ['sometimes', 'boolean'],
-            'closes_at'       => ['nullable', 'date'],
+            // The range a TIMESTAMP column holds. A date outside it was a 500.
+            'closes_at' => ['nullable', 'date', 'after:1970-01-01', 'before:2038-01-19'],
+        ], [
+            'closes_at.after'  => 'Choose a closing date after January 1, 1970.',
+            'closes_at.before' => 'Choose a closing date before January 19, 2038.',
         ])->after(function (ValidatorContract $validator) use ($request) {
             $schema = $request->input('schema');
 
@@ -106,7 +110,9 @@ class FormController extends Controller
 
     private function uniqueSlug(string $name): string
     {
-        $base = Str::slug($name) ?: 'form';
+        // A slug can be longer than its name ("@" becomes "at"). Cut to leave
+        // room in the 255-character column for the number a repeat gets.
+        $base = mb_rtrim(mb_substr(Str::slug($name), 0, 240), '-') ?: 'form';
         $slug = $base;
         $n    = 2;
 

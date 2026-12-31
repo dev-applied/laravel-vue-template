@@ -1,6 +1,7 @@
 <script lang="ts">
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
+import dayjs from "@/utils/dayjs"
 import AppFormBody from "@modules/FormBuilder/resources/ts/components/AppFormBody.vue"
 import useForm from "@modules/FormBuilder/resources/ts/composables/useForm"
 
@@ -16,14 +17,30 @@ export default defineComponent({
     slug:      {type: String, required: true},
     showTitle: {type: Boolean, default: true},
   },
-  emits: ['submitted'],
+  // `loaded` carries the form, for a page that wants its name.
+  emits: ['loaded', 'submitted'],
   setup(props) {
     return useForm(props.slug)
   },
+  computed: {
+    /** Why there is no form to show, in the visitor's own time zone. */
+    reason(): string {
+      switch (this.failure?.reason) {
+        case "missing": return "There is no form at this address."
+        case "sign_in": return "Sign in to open this form."
+        case "closed":  return `This form closed on ${dayjs(this.failure.closedAt).format("MMMM D, YYYY")}.`
+        default:        return this.failure?.message ?? ""
+      }
+    },
+  },
   mounted() {
-    this.load()
+    this.open()
   },
   methods: {
+    async open() {
+      await this.load()
+      if (this.form) this.$emit('loaded', this.form)
+    },
     async send() {
       if (await this.submit()) {
         this.$emit('submitted')
@@ -48,29 +65,40 @@ export default defineComponent({
       type="article, actions"
     />
 
-    <!-- One answer for a draft, a closed form, a wrong address and a form that
-         needs a sign-in. The server will not say which, so that nobody can
-         find out what forms exist by trying addresses. -->
     <AppEmptyState
-      v-else-if="failure?.gone"
-      icon="search_off"
-      title="This form is not available"
-      description="It may have closed, or only people who are signed in can open it. If you were sent a link to it, sign in and try again."
-    />
-
-    <AppEmptyState
-      v-else-if="failure"
+      v-else-if="failure?.reason === 'error'"
       icon="error_outline"
       title="This form could not be loaded"
-      :description="failure.message"
+      :description="reason"
     >
       <template #actions>
         <v-btn
           color="primary"
           variant="flat"
-          @click="load"
+          @click="open"
         >
           Try again
+        </v-btn>
+      </template>
+    </AppEmptyState>
+
+    <AppEmptyState
+      v-else-if="failure"
+      :icon="{missing: 'search_off', closed: 'event_busy', sign_in: 'lock'}[failure.reason]"
+      title="This form is not available"
+      :description="reason"
+    >
+      <!-- The sign-in page reads `to` and comes back here. -->
+      <template
+        v-if="failure.reason === 'sign_in'"
+        #actions
+      >
+        <v-btn
+          color="primary"
+          :to="$routeTo(ROUTES.LOGIN, {}, {to: $route.fullPath})"
+          variant="flat"
+        >
+          Sign in
         </v-btn>
       </template>
     </AppEmptyState>

@@ -1,9 +1,10 @@
 <script lang="ts" setup>
 import {computed, ref, watch} from "vue"
-import AppNumberInput from "@/components/fields/AppNumberInput.vue"
 import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
 import FormChoicesEditor from "@modules/FormBuilder/resources/ts/components/FormChoicesEditor.vue"
+import FormNumberInput from "@modules/FormBuilder/resources/ts/components/FormNumberInput.vue"
+import {decimalPlaces} from "@modules/FormBuilder/resources/ts/composables/useForm"
 import {
   FIELD_TYPES, hasChoices, hasPlaceholder, type EditorField,
 } from "@modules/FormBuilder/resources/ts/utils/formSchema"
@@ -33,6 +34,12 @@ defineEmits<{
   move:   [to: number]
   remove: []
 }>()
+
+const DECIMALS = [
+  {value: 0, title: "Whole numbers"},
+  {value: 1, title: "1 (like 4.5)"},
+  {value: 2, title: "2 (like 4.25)"},
+]
 
 const type = computed(() => FIELD_TYPES.find((t) => t.value === field.value.type) ?? FIELD_TYPES[0])
 const title = computed(() => field.value.label.trim() || "Untitled field")
@@ -145,20 +152,42 @@ watch(() => props.errors, (errors) => {
         </v-col>
 
         <template v-if="field.type === 'number'">
-          <v-col cols="6">
-            <AppNumberInput
+          <v-col
+            cols="6"
+            sm="4"
+          >
+            <FormNumberInput
               v-model="field.min"
+              :decimals="decimalPlaces(field)"
               :error-messages="errors.min"
               hide-details="auto"
               label="Smallest allowed"
             />
           </v-col>
-          <v-col cols="6">
-            <AppNumberInput
+          <v-col
+            cols="6"
+            sm="4"
+          >
+            <FormNumberInput
               v-model="field.max"
+              :decimals="decimalPlaces(field)"
               :error-messages="errors.max"
               hide-details="auto"
               label="Largest allowed"
+            />
+          </v-col>
+          <!-- Not v-model: a field saved before this setting existed shows the 2
+               it has always had, and stores nothing until somebody picks. -->
+          <v-col
+            cols="12"
+            sm="4"
+          >
+            <AppSelect
+              :error-messages="errors.decimals"
+              :items="DECIMALS"
+              label="Decimal places"
+              :model-value="decimalPlaces(field)"
+              @update:model-value="field.decimals = $event"
             />
           </v-col>
         </template>

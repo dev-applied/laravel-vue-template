@@ -233,6 +233,7 @@ export default defineComponent({
 
     <v-progress-circular
       v-if="loading"
+      aria-label="Loading"
       class="d-block mx-auto mt-12"
       indeterminate
     />

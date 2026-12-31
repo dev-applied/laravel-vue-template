@@ -5,6 +5,7 @@ import AppPageHeader from "@/components/AppPageHeader.vue"
 import AppPaginationTable from "@/components/AppPaginationTable.vue"
 import AppStatusBadge from "@/components/AppStatusBadge.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
+import {useMessageStore} from "@/stores/message"
 
 interface FormRow {
   id: number, name: string, slug: string, is_published: boolean,
@@ -31,7 +32,7 @@ export default defineComponent({
         {title: "Status",    key: "status",            sortable: false},
         {title: "Responses", key: "submissions_count", sortable: false},
         {title: "Created",   key: "created_at",        sortable: true},
-        {title: "",          key: "actions",           sortable: false, align: "end" as const, width: 190, nowrap: true},
+        {title: "",          key: "actions",           sortable: false, align: "end" as const, width: 260, nowrap: true},
       ],
     }
   },
@@ -51,6 +52,13 @@ export default defineComponent({
         .catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
 
+      useMessageStore().addSuccess({
+        draft:  `“${form.name}” is unpublished. Nobody can open it.`,
+        closed: `“${form.name}” is published, but its closing date has passed, so nobody can open it.`,
+        live:   `“${form.name}” is published. People who are signed in can open it.`,
+        public: `“${form.name}” is published. Anyone with the link can open it.`,
+      }[this.status(response.data)])
+
       await this.reload(false)
     },
     async destroy(form: FormRow) {
@@ -62,6 +70,8 @@ export default defineComponent({
 
       const response = await this.$http.delete(`/forms/${form.id}`).catch(e => e)
       if (this.$error(response.status, response.data?.message)) return
+
+      useMessageStore().addSuccess(`“${form.name}” was deleted.`)
 
       await this.reload()
     },
@@ -103,7 +113,14 @@ export default defineComponent({
       </template>
     </AppPageHeader>
 
-    <v-card v-if="forbidden">
+    <v-progress-circular
+      v-if="forbidden === null"
+      aria-label="Loading"
+      class="d-block mx-auto mt-12"
+      indeterminate
+    />
+
+    <v-card v-else-if="forbidden">
       <AppEmptyState
         icon="lock"
         title="You cannot manage forms"
@@ -114,7 +131,7 @@ export default defineComponent({
     <!-- A paged table. It was a list of the first ten forms, and the eleventh
          could not be reached. Under 600px each row stacks its columns. -->
     <AppPaginationTable
-      v-else-if="forbidden === false"
+      v-else
       ref="table"
       endpoint="forms"
       :headers="headers"
@@ -156,7 +173,7 @@ export default defineComponent({
       </template>
 
       <template #[`item.actions`]="{item}">
-        <div class="d-flex justify-end flex-nowrap ga-1">
+        <div class="d-flex justify-end align-center flex-nowrap ga-1">
           <!-- Only for a form that opens. A draft's address is a "not available" page. -->
           <v-btn
             v-if="isOpen(item)"
@@ -178,14 +195,18 @@ export default defineComponent({
             variant="text"
             @click.stop
           />
+          <!-- In words. A paper plane and a crossed-out eye did not say which
+               of the two a click would do. One width for both, or the icons
+               beside it would not line up from row to row. -->
           <v-btn
-            :aria-label="item.is_published ? `Unpublish ${item.name}` : `Publish ${item.name}`"
-            :icon="item.is_published ? 'visibility_off' : 'send'"
+            :aria-label="`${item.is_published ? 'Unpublish' : 'Publish'} ${item.name}`"
             size="small"
-            :title="item.is_published ? 'Unpublish' : 'Publish'"
             variant="text"
+            width="92"
             @click.stop="togglePublished(item)"
-          />
+          >
+            {{ item.is_published ? 'Unpublish' : 'Publish' }}
+          </v-btn>
           <v-btn
             :aria-label="`Delete ${item.name}`"
             color="error"

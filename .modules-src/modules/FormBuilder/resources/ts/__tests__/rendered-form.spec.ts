@@ -43,22 +43,57 @@ const form = {
   schema: [{key: "full_name", label: "Full name", type: "text", required: true}],
 }
 
-async function open() {
-  const wrapper = mount(AppRenderedForm, {props: {slug: "intake"}})
+// The link VBtn's stand-in does not draw: what it was asked to open.
+const routeTo = vi.fn((name: string, params: object, query: object) => ({name, params, query}))
+
+async function open(slug = "intake") {
+  const wrapper = mount(AppRenderedForm, {props: {slug}, global: {mocks: {
+    $routeTo: routeTo, ROUTES: {LOGIN: "login"}, $route: {fullPath: "/forms/intake"},
+  }}})
   await flushPromises()
   return wrapper
 }
 
 describe("AppRenderedForm", () => {
-  beforeEach(() => vi.resetAllMocks())
+  beforeEach(() => vi.clearAllMocks())
 
-  it("says the form is not available instead of leaving an empty card", async () => {
-    http.get.mockRejectedValue({status: 404, data: {message: "That form is not available."}})
+  it.each([
+    [{reason: "missing"}, "There is no form at this address."],
+    // Midnight UTC is still the 15th in Chicago, which is when it closed there.
+    [{reason: "closed", closedAt: "2027-01-16T05:59:59+00:00"}, "This form closed on January 15, 2027."],
+    [{reason: "sign_in"}, "Sign in to open this form."],
+  ])("says why there is no form: %o", async (data, sentence) => {
+    process.env.TZ = "America/Chicago"
+    http.get.mockRejectedValue({status: 404, data: {message: "x", ...data}})
     const wrapper = await open()
 
     expect(wrapper.text()).toContain("This form is not available")
-    expect(wrapper.text()).toContain("sign in and try again")
+    expect(wrapper.text()).toContain(sentence)
     expect(toast).not.toHaveBeenCalled()
+  })
+
+  it("offers a sign-in that comes back to the form, and only where that helps", async () => {
+    http.get.mockRejectedValue({status: 404, data: {message: "x", reason: "sign_in"}})
+    expect((await open()).find("[data-is=VBtn]").text()).toBe("Sign in")
+    expect(routeTo).toHaveBeenCalledWith("login", {}, {to: "/forms/intake"})
+
+    http.get.mockRejectedValue({status: 404, data: {message: "x", reason: "missing"}})
+    expect((await open()).find("[data-is=VBtn]").exists()).toBe(false)
+  })
+
+  it("keeps an address with slashes in it inside the forms endpoint", async () => {
+    http.get.mockResolvedValue({status: 200, data: form})
+    http.post.mockResolvedValue({status: 201, data: {message: "Thanks", id: 1}})
+    const wrapper = await open("../../users?x=")
+    await (wrapper.vm as unknown as {send: () => Promise<void>}).send()
+
+    expect(http.get).toHaveBeenCalledWith("/forms/..%2F..%2Fusers%3Fx%3D/render")
+    expect(http.post.mock.calls[0][0]).toBe("/forms/..%2F..%2Fusers%3Fx%3D/submit")
+  })
+
+  it("hands the form to the page once it has loaded, for the tab's title", async () => {
+    http.get.mockResolvedValue({status: 200, data: form})
+    expect((await open()).emitted("loaded")).toEqual([[form]])
   })
 
   it("gives the reason and a way to retry when loading fails for another reason", async () => {
