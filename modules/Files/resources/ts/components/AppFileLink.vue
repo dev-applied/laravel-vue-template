@@ -22,8 +22,9 @@ import useFileLink from "@modules/Files/resources/ts/composables/useFileLink"
 import {openFile, readyFileLink} from "@modules/Files/resources/ts/file"
 
 /**
- * A link that opens a stored file in a new tab, by file id. An <a> by default;
- * `button` makes it a v-btn, which takes every v-btn prop except `href`.
+ * A link to a stored file, by file id. A picture opens in a new tab and any
+ * other file is saved. An <a> by default; `button` makes it a v-btn, which takes
+ * every v-btn prop except `href`.
  */
 const props = withDefaults(defineProps<{
   fileId: number
@@ -35,13 +36,14 @@ const props = withDefaults(defineProps<{
   button: false,
 })
 
-const {url, load} = useFileLink(() => props.fileId, () => props.imageSize)
+const {url, denied, load} = useFileLink(() => props.fileId, () => props.imageSize)
 
 // Replaces the link before it runs out, so "open in new tab" and "copy link"
 // work on a page left open. load() asks the server only when it has to. Short
-// checks rather than one long timer: timers stop while a laptop sleeps.
+// checks rather than one long timer: timers stop while a laptop sleeps. A file
+// this user may not open is not asked for again until somebody clicks.
 const keepFresh = () => {
-  if (!document.hidden) {
+  if (!document.hidden && !denied.value) {
     load()
   }
 }
@@ -56,6 +58,8 @@ async function follow(event: MouseEvent) {
   // Ran out since the last check, or never arrived. openFile() reports a refusal.
   event.preventDefault()
   await openFile(props.fileId, props.imageSize)
-  load()
+  if (readyFileLink(props.fileId, props.imageSize)) {
+    load()
+  }
 }
 </script>

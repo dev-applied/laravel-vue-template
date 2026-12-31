@@ -12,7 +12,7 @@
       v-bind="props.btnAttributes"
       @click="open"
     >
-      <span v-if="!internalFile || !internalFile.name">Upload {{ props.buttonTitle }}</span>
+      <span v-if="!fileId">Upload {{ props.buttonTitle }}</span>
       <span v-else>Change {{ props.buttonTitle }}</span>
     </v-btn>
     <span
@@ -28,28 +28,31 @@
       color="error"
     />
     <div
-      v-if="internalFile && internalFile.name"
+      v-if="unreadable || internalFile?.name"
       class="align-center font-weight-bold d-flex mb-6"
     >
-      <app-file-image
-        v-if="fileId && isImage"
-        :file-id="fileId"
-        :rounded="props.previewCircle ? 'circle' : undefined"
-        :style="`max-width: ${props.width}px;`"
-        :width="props.width"
-        class="mr-4"
-      />
-      <app-file-link
-        v-if="!isImage"
-        :file-id="internalFile.id"
-        class="text-primary text-decoration-none"
-        title="View File"
-      >
-        File: {{ internalFile.name }} ({{ size(internalFile) }})
-      </app-file-link>
-      <span v-else>
-        File: {{ internalFile.name }}
-      </span>
+      <span v-if="unreadable">{{ unreadable }}</span>
+      <template v-else-if="internalFile">
+        <app-file-image
+          v-if="fileId && isImage"
+          :file-id="fileId"
+          :rounded="props.previewCircle ? 'circle' : undefined"
+          :style="`max-width: ${props.width}px;`"
+          :width="props.width"
+          class="mr-4"
+        />
+        <app-file-link
+          v-if="!isImage"
+          :file-id="internalFile.id"
+          class="text-primary text-decoration-none"
+          title="View File"
+        >
+          File: {{ internalFile.name }} ({{ formatFileSize(internalFile.size * 1000) }})
+        </app-file-link>
+        <span v-else>
+          File: {{ internalFile.name }}
+        </span>
+      </template>
 
       <v-btn
         :title="`Remove ${props.buttonTitle}`"
@@ -73,10 +76,13 @@ import {useFileDialog} from "@vueuse/core"
 import useHttp from "@/composables/useHttp"
 import AppFileImage from "@modules/Files/resources/ts/components/AppFileImage.vue"
 import AppFileLink from "@modules/Files/resources/ts/components/AppFileLink.vue"
+import {formatFileSize} from "@modules/Files/resources/ts/file"
 import {computed, type PropType, ref, watch} from "vue"
 
 const fileId = defineModel<number | undefined | null>()
 const internalFile = ref<App.Models.File | undefined>()
+/** Why an attached file is not shown. An empty field would say there is none. */
+const unreadable = ref("")
 const loading = ref(false)
 const {$http, $error} = useHttp()
 const props = defineProps({
@@ -94,7 +100,7 @@ const props = defineProps({
   },
   extraInfo: {
     type: String,
-    default: '(Select an image less than 10mb)'
+    default: '(Select an image less than 10 MB)'
   },
   accept: {
     type: String,
@@ -145,19 +151,20 @@ const getFile = async (id: number) => {
   // /files/meta, the JSON route. /files/view returns the file's bytes or a
   // redirect to them, so `data.file` was always undefined here.
   const {data: {file, message, errors}, status} = await $http.get(`/files/meta/${id}`).catch(e => e)
-  if ($error(status, message, errors)) {
+  if (id !== fileId.value) {
+    return
+  }
+  // No pop-up for this one: the field itself says so.
+  if (status === 404) {
+    unreadable.value = "A file is attached that you cannot open."
+    return
+  }
+  const failure = "The attached file could not be loaded."
+  if ($error(status, message || failure, errors)) {
+    unreadable.value = failure
     return
   }
   internalFile.value = file
-}
-
-const size = (file: App.Models.File) => {
-  const size = file.size || 0
-  if (size < 1000) {
-    return `${Math.floor(size)} kb`
-  } else {
-    return `${Math.floor(size / 1000)} mb`
-  }
 }
 
 watch(() => props.errorMessages, (messages: string[]) => {
@@ -172,7 +179,7 @@ onChange(async (files) => {
   internalErrorMessages.value = []
   if (submittedFile.size > props.maxSize) {
     const size = Math.floor(props.maxSize / 1000000)
-    internalErrorMessages.value.push(`File size must be less than ${size}mb`)
+    internalErrorMessages.value.push(`File size must be less than ${size} MB`)
     return
   }
 
@@ -190,8 +197,9 @@ onChange(async (files) => {
     }
   }).catch(e => e)
   loading.value = false
-  if ($error(status, message, errors)) {
-    internalErrorMessages.value.push(message)
+  const failure = message || "The file could not be uploaded."
+  if ($error(status, failure, errors)) {
+    internalErrorMessages.value.push(failure)
     return
   }
   internalFile.value = file
@@ -201,10 +209,14 @@ onChange(async (files) => {
 })
 
 watch(fileId, (id: number | undefined | null) => {
+  unreadable.value = ""
+  // A file uploaded here is already known.
+  if (id && id === internalFile.value?.id) {
+    return
+  }
+  internalFile.value = undefined
   if (id) {
     getFile(id)
-  } else {
-    internalFile.value = undefined
   }
 }, {immediate: true})
 

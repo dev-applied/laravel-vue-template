@@ -28,8 +28,8 @@ them.
 | `POST /api/v1/files` | Upload (local variant). |
 | `GET /api/v1/files/meta/{file}` | JSON metadata — the only pollable one, which is why it exists separately. |
 | `GET /api/v1/files/link/{file}/{size?}` | Issues a signed link: `{url, expires_in}`, in seconds. See "Links to files". |
-| `GET /api/v1/files/signed/{file}/{size}` | What that link points at. Needs a valid signature, not a sign-in. Redirect to a temporary URL, or stream. |
-| `GET /api/v1/files/view/{file}` | Redirect to a temporary URL, or stream. |
+| `GET /api/v1/files/signed/{file}/{size}` | What that link points at. Needs a valid signature, not a sign-in. On S3 a redirect to the bucket, on any other disk sent by the app. |
+| `GET /api/v1/files/view/{file}` | The same, for a signed-in request. |
 | `GET /api/v1/files/download/{file}/{size?}` | The file as an attachment, always sent by the app. A redirect to a bucket would break `$file.download`, which is an XHR. |
 | `GET /api/v1/files/{file}/{size?}` | Greedy catch-all; registered LAST on purpose. |
 | `DELETE /api/v1/files/{file}` | Deletes the row **and the stored bytes**. |
@@ -86,7 +86,8 @@ Details worth knowing:
   no `Auth::id()` to record.
 - **A refusal is `404`, never `403`.** Ids are sequential, so a 403 answers
   "this id exists" for every id a caller cares to try — the enumeration IS the
-  attack. A refusal and a missing row are indistinguishable.
+  attack. A refusal and a missing row are indistinguishable, in the body as well
+  as the status.
 - **Delete asks separately from view** (`canDelete`), because deleting removes
   the bytes.
 - **`process` is gated too.** It was the same bare bind, and it runs real image
@@ -109,7 +110,18 @@ with no sign-in, for 30 minutes. A changed or expired URL is a `403`. The API
 token never goes into a URL.
 
 Set the lifetime with `FILES_LINK_MINUTES` in `.env`, or `link_minutes` in a
-published `config/files.php`.
+published `config/files.php`. Anything below 1 counts as 1.
+
+**A JPEG, PNG, GIF or WebP opens in the browser. Every other type is saved**,
+PDF, SVG and HTML included, because an uploaded page or SVG can carry a script
+that would run as this app. The stored type decides, and it is sent with the
+file: on S3 it is signed into the bucket URL, so the type the uploader gave the
+object does not count. Only S3 can do that, so a disk of any other kind is sent
+by the app, even one that can sign a temporary URL.
+
+The signed route is outside the `api` rate limit. It has no user, so that limit
+counted everybody behind one office address together, and past it their pictures
+broke. `/files/link` still counts, per user.
 
 In a template, use a component. Both take a file id and replace a link that has
 run out, so a page left open for hours keeps working:
@@ -124,15 +136,26 @@ run out, so a page left open for hours keeps working:
 `thumbnail` (the default), `medium`, `large` or `original`. A picture that
 cannot be loaded shows a broken-picture icon in its place.
 
-In code, `$file.open(id)` opens a file in a new tab and `$file.download(id,
-size)` saves it. `$file.link(id, size)` resolves to a bare link for anything
-else that takes a URL. Do not store that link: it expires.
+In code, `$file.open(id)` opens a picture in a new tab and saves anything else.
+`$file.download(id)` always saves, and takes a size as its second argument.
+`$file.link(id, size)` resolves to a bare link to a picture. Do not store that
+link: it expires. It does not suit `<video>` or an iframe, because the app sends
+no byte ranges and sends everything but a picture to be saved.
 
 **Upgrading from 0.1.0:** `$file.url(id, size)` and `fileUrl()` are gone. They
 put the API token in a `?token=` parameter that nothing read, so every link was
 a `401`. Replace `<v-img :src="$file.url(id)">` with `<AppFileImage
 :file-id="id">`, and `<a :href="$file.url(id)">` with `<AppFileLink
-:file-id="id">`.
+:file-id="id">`. `$file.download(id)` used to save the thumbnail and now saves
+the file that was uploaded.
+
+## Sizes
+
+`files.size` counts whole thousands of bytes, so 1 KB is 1,000 bytes everywhere
+this module shows a size, and a file below that reads "Less than 1 KB". Use
+`size_formatted` from the API or `$file.formatFileSize(bytes)`; they give the
+same text. The `max-size` of `AppFileDropzone` and `AppFileUploadBtn` is in the
+same megabytes.
 
 ## Frontend
 
@@ -140,7 +163,7 @@ a `401`. Replace `<v-img :src="$file.url(id)">` with `<AppFileImage
 | --- | --- |
 | `AppFileImage` | A stored picture, by file id. |
 | `AppFileLink` | A link or button that opens a stored file, by file id. |
-| `AppFileUpload` | A form field. Emits the created file. |
+| `AppFileUpload` | A form field. Emits the created file. Says so when a file is attached that this user may not open, and so does `AppFileDropzone`. |
 | `AppFileDropzone` | Drag-and-drop, multiple files, progress. |
 | `AppFileUploadBtn` | The button-only variant. |
 | `AppLightBoxImage` | Click-to-enlarge. |

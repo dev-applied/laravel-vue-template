@@ -68,7 +68,10 @@ export function fileLink(id: number, size: string = "thumbnail", refused?: strin
   return request
 }
 
-/** Open a file in a new tab. Call it from a click, or the browser blocks the tab. */
+/**
+ * Open a picture in a new tab; the server sends anything else to be saved. Call
+ * it from a click, or the browser blocks the tab.
+ */
 export async function openFile(id: number, size: string = "original"): Promise<void> {
   try {
     const url = readyFileLink(id, size) ?? await fileLink(id, size)
@@ -83,24 +86,33 @@ export async function openFile(id: number, size: string = "original"): Promise<v
       $error(500, "Your browser blocked the new tab. Click again to open the file.")
     }
   } catch (e: any) {
-    $error(e.status ?? 500, e.data?.message ?? "The file could not be opened.", e.data?.errors)
+    $error(e.status ?? 500, e.data?.message || "The file could not be opened.", e.data?.errors)
   }
 }
 
 /** Save a file. An XHR can send the Authorization header, so it needs no link. */
-export function downloadFile(id: number, size: string = "thumbnail"): Promise<any> {
+export function downloadFile(id: number, size: string = "original"): Promise<any> {
   return $http.download(`/files/download/${id}/${size}`)
 }
 
-export function formatFileSize(size: number): string {
-  if (size == 0) {
-    return "0 KB"
+/**
+ * How every size in this module reads, from a size in bytes. 1 KB is 1,000
+ * bytes and only whole ones count, because that is what the server stores: a
+ * file reads the same before and after it is uploaded. File::size_formatted is
+ * the same rule in PHP.
+ */
+export function formatFileSize(bytes: number): string {
+  const kilobytes = Math.floor(bytes / 1000)
+  if (kilobytes < 1) {
+    return "Less than 1 KB"
+  }
+  if (kilobytes < 1000) {
+    return `${kilobytes} KB`
   }
 
-  const i = Math.floor(Math.log(size) / Math.log(1024))
-  const item = size / Math.pow(1024, i)
-
-  return item.toFixed(2) + " " + ["B", "KB", "MB", "GB"][i]
+  return kilobytes < 1_000_000
+    ? `${Math.round(kilobytes / 10) / 100} MB`
+    : `${Math.round(kilobytes / 10_000) / 100} GB`
 }
 
 export default {link: fileLink, open: openFile, download: downloadFile, formatFileSize}

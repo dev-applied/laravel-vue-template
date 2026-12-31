@@ -95,7 +95,7 @@ async function uploadDirect(
   // Bytes are in; the request is now waiting on the server to make variants.
   onProgress?.({progress: 100, scanning_for_virus: true})
   if ($error(response.status, response.data?.message, response.data?.errors, false)) {
-    throw new Error(response.data?.message ?? 'Error uploading file')
+    throw new Error(response.data?.message || 'Error uploading file')
   }
 
   return response.data.file
@@ -120,7 +120,7 @@ async function uploadViaPresignedUrl(
     ...additionalData
   }).catch((e: any) => e)
   if ($error(response.status, response.data?.message, response.data?.errors, false)) {
-    throw new Error(response.data?.message ?? 'Could not start the upload')
+    throw new Error(response.data?.message || 'Could not start the upload')
   }
 
   const {fileId, url} = response.data
@@ -154,7 +154,7 @@ async function uploadViaPresignedUrl(
   for (let remaining = 90; remaining > 0; remaining--) {
     response = await $http.get(`/files/meta/${fileId}`).catch((e: any) => e)
     if ($error(response.status, response.data?.message, response.data?.errors, false)) {
-      throw new Error(response.data?.message ?? 'Error reading file status')
+      throw new Error(response.data?.message || 'Error reading file status')
     }
     if (response.data.file.processed) {
       return response.data.file

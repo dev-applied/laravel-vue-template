@@ -70,8 +70,14 @@
             }"
             class="preview"
           >
+            <p
+              v-if="file.refused"
+              class="ma-0 pa-4 text-center"
+            >
+              A file is attached that you cannot open.
+            </p>
             <v-img
-              v-if="file.src && isImageFile(file)"
+              v-else-if="file.src && isImageFile(file)"
               :src="file.src"
             />
             <AppFileImage
@@ -231,10 +237,11 @@
             </svg>
             <div
               v-if="!file.src"
+              :class="{'img-details--refused': file.refused}"
               class="img-details"
-              role="button"
-              tabindex="0"
-              :aria-label="`Preview ${file.name}`"
+              :role="file.model ? 'button' : undefined"
+              :tabindex="file.model ? 0 : undefined"
+              :aria-label="file.model ? `Preview ${file.name}` : undefined"
               @click="handleFilePreviewClick(file)"
               @keydown.enter.prevent="handleFilePreviewClick(file)"
               @keydown.space.prevent="handleFilePreviewClick(file)"
@@ -265,10 +272,12 @@
                   <path d="M6 6l12 12" />
                 </svg>
               </v-btn>
-              <h2>{{ file.name }}</h2>
-              <span>{{ formatFileSize(file.size) }}</span>
+              <h2 v-if="file.model">
+                {{ file.name }}
+              </h2>
+              <span v-if="file.model">{{ formatFileSize(file.size) }}</span>
               <div
-                v-if="file.id"
+                v-if="file.model"
                 class="file-actions"
               >
                 <AppLightBoxImage
@@ -429,6 +438,9 @@ const isImageFile = (file: DropzoneFile) => {
 
 // Takes a ROW: it is called from the template, which only ever has rows.
 const handleFilePreviewClick = (file: DropzoneFile) => {
+  if (!file.model) {
+    return
+  }
   if (isImageFile(file)) {
 
     const lightboxes = document.querySelectorAll(`[data-file-id="${file.id}"]`)
@@ -509,8 +521,12 @@ watchEffect(async () => {
     if (typeof file === 'number') {
       // /files/meta, the JSON route. /files/{id} streams the file itself.
       const {data: {file: fileData, message, errors}, status} = await $http.get(`/files/meta/${file}`).catch(e => e)
+      if (status === 404) {
+        newfiles.push(refusedRow(file))
+        continue
+      }
       if ($error(status, message, errors, false)) {
-        setErrors(message)
+        setErrors(message || 'The attached file could not be loaded.')
         return
       }
       newfiles.push(fromModel(fileData))
@@ -522,9 +538,10 @@ watchEffect(async () => {
   files.value = newfiles
 })
 
-const generateFileId = () => {
-  return Math.floor(Math.random() * Math.floor(Math.random() * Date.now()))
-}
+// Negative, so a row still uploading is never taken for a stored file: rows are
+// matched to files by id.
+let lastTemporaryId = 0
+const generateFileId = () => --lastTemporaryId
 
 onChange((files) => {
   if (!files?.length) return
@@ -556,6 +573,8 @@ type DropzoneFile = {
   status: "pending" | "uploading" | "success" | "error"
   message: string | null
   model?: App.Models.File
+  /** Attached, but this user may not open it, so there is no record to show. */
+  refused?: boolean
 }
 
 /** An already-stored file, as a settled row. */
@@ -571,6 +590,20 @@ const fromModel = (file: App.Models.File): DropzoneFile => ({
   message: null,
   model: file,
 })
+
+/** Holds the place of a file this user may not open, so a save keeps it attached. */
+const refusedRow = (id: number): DropzoneFile => ({
+  id,
+  name: "the attached file",
+  type: "",
+  size: 0,
+  progress: 100,
+  indeterminate: false,
+  status: "success",
+  message: null,
+  refused: true,
+})
+
 const inputFiles = (inputFiles: File[]) => {
   clearErrors()
   if (!props.multiple && inputFiles.length > 1) {
@@ -579,8 +612,7 @@ const inputFiles = (inputFiles: File[]) => {
   }
   const filesSizesAreValid: boolean = inputFiles.reduce((previousValue, item) => {
     if (!previousValue) return false
-    const itemSize = (item.size / 1024 / 1024).toFixed(2)
-    return Number(itemSize) <= props.maxSize
+    return item.size / 1_000_000 <= props.maxSize
   }, true)
 
   const filesTypesAreValid: boolean = inputFiles.reduce((previousValue, item) => {
@@ -591,13 +623,10 @@ const inputFiles = (inputFiles: File[]) => {
   }, true)
 
   if (!filesSizesAreValid) {
-    const largeFiles = inputFiles.filter((item) => {
-      const itemSize = (item.size / 1024 / 1024).toFixed(2)
-      return Number(itemSize) > props.maxSize
-    })
+    const largeFiles = inputFiles.filter((item) => item.size / 1_000_000 > props.maxSize)
     const errors: string[] = []
     largeFiles.forEach((file) => {
-      errors.push(`File ${file.name} size must be less than ${props.maxSize}mb`)
+      errors.push(`File ${file.name} size must be less than ${props.maxSize} MB`)
     })
     setErrors(errors)
     return
@@ -698,14 +727,17 @@ const handleFileChange = () => {
     .map((file) => file.model)
     .filter((model): model is App.Models.File => !!model)
 
+  // Ids, unlike records, can include the files this user may not open.
+  const ids = files.value.filter((file) => file.model || file.refused).map((file) => file.id)
+
   if (props.returnObject && props.multiple) {
     model.value = stored
   } else if (props.returnObject) {
     model.value = stored[0]
   } else if (props.multiple) {
-    model.value = stored.map((file) => file.id)
+    model.value = ids
   } else {
-    model.value = stored[0]?.id
+    model.value = ids[0]
   }
 }
 
@@ -907,6 +939,14 @@ const clearErrors = function () {
     justify-content: center;
     overflow: hidden;
     cursor: pointer;
+
+    // The row is a message, so the overlay adds the remove button and no blur.
+    &--refused {
+      background: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      cursor: default;
+    }
 
     h2 {
       font-size: 14px;

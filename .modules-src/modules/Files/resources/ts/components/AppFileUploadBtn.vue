@@ -34,7 +34,7 @@
               lines="three"
             >
               <v-list-item-title>{{ file.name }}</v-list-item-title>
-              <v-list-item-subtitle>{{ formatSize(file.size) }}</v-list-item-subtitle>
+              <v-list-item-subtitle>{{ formatFileSize(file.size) }}</v-list-item-subtitle>
               <div class="d-flex align-center ga-3">
                 <v-progress-linear
                   :color="progressColor(file)"
@@ -70,6 +70,7 @@ import {useFileDialog} from "@vueuse/core"
 import {type PropType, ref} from "vue"
 import MimeMatcher from "mime-matcher"
 import useFileUpload from "@modules/Files/resources/ts/composables/useFileUpload"
+import {formatFileSize} from "@modules/Files/resources/ts/file"
 
 defineOptions({
   inheritAttrs: false
@@ -149,10 +150,9 @@ const inputFiles = (inputFiles: File[]) => {
 
     if (props.multiple) {
       files.value.push(fakeFile)
-      const itemSize = (file.size / 1024 / 1024).toFixed(2)
-      if (Number(itemSize) > props.maxSize) {
+      if (file.size / 1_000_000 > props.maxSize) {
         fakeFile.status = "error"
-        fakeFile.message = `File ${file.name} size must be less than ${props.maxSize}mb`
+        fakeFile.message = `File ${file.name} size must be less than ${props.maxSize} MB`
         return
       }
 
@@ -202,12 +202,6 @@ const uploadFileToServer = async (file: FakeFile, index: number) => {
   }
 }
 
-
-const formatSize = (size: number): string => {
-  const i = Math.floor(Math.log(size) / Math.log(1024))
-  const itemSize = size / Math.pow(1024, i)
-  return itemSize.toFixed(2) + " " + ["B", "KB", "MB", "GB"][i]
-}
 
 const progressColor = (file: FakeFile): string => {
   switch (file.status) {

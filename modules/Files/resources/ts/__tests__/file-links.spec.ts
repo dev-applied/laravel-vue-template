@@ -100,7 +100,12 @@ describe("fileLink", () => {
 
 describe("downloadFile", () => {
   it("uses the authenticated route, with nothing secret in the address", () => {
-    downloadFile(5, "original")
+    downloadFile(5, "medium")
+    expect(http.download).toHaveBeenCalledWith("/files/download/5/medium")
+  })
+
+  it("saves the file that was uploaded, not its thumbnail, unless told otherwise", () => {
+    downloadFile(5)
     expect(http.download).toHaveBeenCalledWith("/files/download/5/original")
   })
 })
@@ -146,6 +151,27 @@ describe("AppFileImage", () => {
     expect(failedIcon(image).exists()).toBe(true)
   })
 
+  it("tries again even when the new link is the same as the old one", async () => {
+    // Two links issued within one second are identical, and v-img only loads
+    // again when its src changes.
+    http.get.mockResolvedValue({data: {url: "https://app.test/signed/5?signature=same", expires_in: 1800}})
+    const image = mount(AppFileImage, {props: {fileId: 5}})
+    await flushPromises()
+    const first = src(image)!
+
+    image.findComponent({name: "VImg"}).vm.$emit("error")
+    await flushPromises()
+    expect(http.get).toHaveBeenCalledTimes(2)
+    expect(src(image)).not.toBe(first)
+    // Still the address the server signed: what follows # is never sent.
+    expect(src(image)!.split("#")[0]).toBe(first)
+    expect(failedIcon(image).exists()).toBe(false)
+
+    image.findComponent({name: "VImg"}).vm.$emit("error")
+    await flushPromises()
+    expect(failedIcon(image).exists()).toBe(true)
+  })
+
   it("shows a broken picture, not an endless spinner, when no link is issued", async () => {
     http.get.mockRejectedValue({status: 404, data: {message: "Not Found"}})
     const image = mount(AppFileImage, {props: {fileId: 5}, slots: {placeholder: "spinner"}})
@@ -172,6 +198,7 @@ describe("AppFileLink", () => {
     const event = click()
     link.element.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(false)
+    link.unmount()
   })
 
   it("can be a button, and keeps the button's icon", async () => {
@@ -189,6 +216,47 @@ describe("AppFileLink", () => {
 
     await vi.advanceTimersByTimeAsync(31 * MINUTE)
     expect(link.attributes("href")).not.toBe(before)
+    link.unmount()
+  })
+
+  /** What a page left open does: the 30 second checks, and coming back to the tab. */
+  async function leaveOpen(minutes: number) {
+    for (let minute = 0; minute < minutes; minute++) {
+      await vi.advanceTimersByTimeAsync(MINUTE)
+      document.dispatchEvent(new Event("visibilitychange"))
+      await flushPromises()
+    }
+  }
+
+  it("asks once for a file this user may not open, however long the page stays open", async () => {
+    http.get.mockRejectedValue({status: 404, data: {message: "That record could not be found."}})
+    const link = mount(AppFileLink, {props: {fileId: 5}})
+    await flushPromises()
+    await leaveOpen(40)
+    expect(http.get).toHaveBeenCalledTimes(1)
+
+    // A click still asks, once, and says why nothing opened.
+    link.element.dispatchEvent(click())
+    await flushPromises()
+    expect(http.get).toHaveBeenCalledTimes(2)
+    expect(error).toHaveBeenCalledWith(404, "That record could not be found.", undefined)
+
+    // Another file is another question.
+    http.get.mockResolvedValue({data: {url: "https://app.test/signed/6", expires_in: 1800}})
+    await link.setProps({fileId: 6})
+    await flushPromises()
+    expect(link.attributes("href")).toBe("https://app.test/signed/6")
+    link.unmount()
+  })
+
+  it("keeps trying while the server cannot be reached", async () => {
+    http.get.mockRejectedValueOnce({status: 500, data: {message: "Network Error"}})
+    const link = mount(AppFileLink, {props: {fileId: 5}})
+    await flushPromises()
+    expect(link.attributes("href")).toBeUndefined()
+
+    await leaveOpen(1)
+    expect(link.attributes("href")).toContain("/files/link/5/original")
     link.unmount()
   })
 
@@ -227,6 +295,12 @@ describe("openFile", () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(error).toHaveBeenCalledWith(404, "Not Found", undefined)
+  })
+
+  it("never raises an empty message", async () => {
+    http.get.mockRejectedValue({status: 404, data: {message: ""}})
+    await openFile(5)
+    expect(error).toHaveBeenCalledWith(404, "The file could not be opened.", undefined)
   })
 
   it("says so when the browser blocks the tab, and the next click needs no request", async () => {

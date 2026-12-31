@@ -1,7 +1,7 @@
 <template>
   <v-img
     :min-height="failed ? 48 : undefined"
-    :src="url"
+    :src="src"
     @error="renew"
     @load="renewed = false"
   >
@@ -34,7 +34,7 @@
 </template>
 
 <script lang="ts" setup>
-import {watch} from "vue"
+import {computed, ref, watch} from "vue"
 import useFileLink from "@modules/Files/resources/ts/composables/useFileLink"
 
 /**
@@ -54,9 +54,15 @@ const props = withDefaults(defineProps<{
 
 const {url, failed, load} = useFileLink(() => props.fileId, () => props.imageSize)
 
+// v-img loads again only when its src changes, and two links issued within one
+// second are identical. What follows # is never sent, so the signature holds.
+const attempt = ref(0)
+const src = computed(() => url.value && attempt.value ? `${url.value}#${attempt.value}` : url.value)
+
 let renewed = false
 watch([() => props.fileId, () => props.imageSize], () => {
   renewed = false
+  attempt.value = 0
 })
 
 async function renew() {
@@ -69,9 +75,8 @@ async function renew() {
 
   const refused = url.value
   await load(refused)
-  // Links issued within one second are identical, so v-img would not retry.
-  if (url.value === refused) {
-    failed.value = true
+  if (!failed.value && url.value === refused) {
+    attempt.value++
   }
 }
 </script>
