@@ -250,9 +250,25 @@ class SchemaValidator
     {
         $errors = [];
 
+        $decimals = $field['decimals'] ?? null;
+
         foreach (['min' => 'minimum', 'max' => 'maximum'] as $bound => $name) {
-            if (isset($field[$bound]) && ! is_numeric($field[$bound])) {
+            if (! isset($field[$bound])) {
+                continue;
+            }
+
+            $limit = $field[$bound];
+
+            if (! is_numeric($limit)) {
                 $errors[$bound][] = "The {$name} of field {$position} must be a number.";
+            } elseif (is_int($decimals) && round((float) $limit, $decimals) !== (float) $limit) {
+                // The question itself refuses such a number, and names this
+                // limit to the person filling it in.
+                $errors[$bound][] = "The {$name} of field {$position} ".match ($decimals) {
+                    0       => 'must be a whole number.',
+                    1       => 'can have 1 decimal place at most.',
+                    default => 'can have 2 decimal places at most.',
+                };
             }
         }
 

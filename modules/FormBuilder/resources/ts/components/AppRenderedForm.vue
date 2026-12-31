@@ -42,17 +42,33 @@ export default defineComponent({
       if (this.form) this.$emit('loaded', this.form)
     },
     async send() {
-      if (await this.submit()) {
+      // The date input checks its date when it is left, and Enter sends without
+      // leaving. A date that does not exist stays on screen beside an error,
+      // but its answer is emptied, and sending that recorded no answer.
+      const from = document.activeElement as HTMLElement | null
+      from?.blur()
+      // Clears what the server said last time, so what is still red after this
+      // is a field's own doing. Two ticks: one for the date input to decide,
+      // one for the page to show it.
+      this.errors = {}
+      await this.$nextTick()
+      await this.$nextTick()
+
+      if (!this.focusFirstError() && await this.submit()) {
         this.$emit('submitted')
         return
       }
 
-      // The first field with a problem may be above the screen, where turning
-      // red shows nobody anything. Focus also has a screen reader read it out.
       await this.$nextTick()
-      ;(this.$el as HTMLElement).querySelector<HTMLElement>(
-        '.v-input--error input:not([type="hidden"]), .v-input--error textarea',
-      )?.focus()
+      if (!this.focusFirstError()) from?.focus()
+    },
+    // It may be above the screen, where turning red shows nobody anything.
+    // Focus also has a screen reader read it out.
+    focusFirstError(): boolean {
+      const field = (this.$el as HTMLElement).querySelector('.v-input--error')
+      field?.querySelector<HTMLElement>('input:not([type="hidden"]), textarea')?.focus()
+
+      return field !== null
     },
   },
 })

@@ -5,9 +5,10 @@ import AppTextField from "@/components/fields/AppTextField.vue"
 import AppTextarea from "@/components/fields/AppTextarea.vue"
 import AppDateInput from "@/components/fields/AppDateInput.vue"
 import FormNumberInput from "@modules/FormBuilder/resources/ts/components/FormNumberInput.vue"
+import type {ChoiceValue, FormAnswer, FormField} from "@modules/FormBuilder/resources/ts/composables/useForm"
 import {
-  decimalPlaces, type ChoiceValue, type FormAnswer, type FormField,
-} from "@modules/FormBuilder/resources/ts/composables/useForm"
+  decimalPlaces, decimalsProblem, numberProblem, rangeNote,
+} from "@modules/FormBuilder/resources/ts/utils/formNumbers"
 
 const HTML_ENTITIES: Record<string, string> = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
 // String(): a seeded form can hold a number where text belongs.
@@ -47,6 +48,8 @@ export default defineComponent({
   data() {
     return {
       inputId: `form-question-${++lastId}`,
+      // Somebody has been in this field and gone on to something else.
+      left:    false,
     }
   },
   computed: {
@@ -74,6 +77,8 @@ export default defineComponent({
         "hide-details":          "auto" as const,
         "persistent-hint":       true,
         "persistent-placeholder": true,
+        // Not the app's 255-character rule: the server sets each type's limit.
+        "rules":                 [],
         "single-line":           true,
       }
     },
@@ -85,6 +90,17 @@ export default defineComponent({
     },
     htmlSafeErrors(): string[] {
       return this.errorMessages.map(escapeHtml)
+    },
+    // Too many decimal places is wrong as soon as it is typed. The rest may be
+    // half an answer ("-", or the 1 of 15), so it waits until the box is left.
+    numberErrors(): string[] {
+      if (this.errorMessages.length) return this.htmlSafeErrors
+      const problem = (this.left ? numberProblem : decimalsProblem)(this.field, this.modelValue)
+
+      return problem ? [problem] : []
+    },
+    numberNotes(): string[] {
+      return [this.htmlSafeHelp, rangeNote(this.field)].filter((note) => !!note) as string[]
     },
     // The server names errors `answers.<key>`, which is what
     // AppServerValidationForm matches on.
@@ -99,7 +115,10 @@ export default defineComponent({
 </script>
 
 <template>
-  <div class="app-form-field">
+  <div
+    class="app-form-field"
+    @focusout="left = true"
+  >
     <!-- A radio group is named by this, but there is no one input to point a
          `for` at. A checkbox has its question beside the box. -->
     <component
@@ -134,11 +153,9 @@ export default defineComponent({
       v-else-if="field.type === 'number'"
       v-bind="input"
       :decimals="decimalPlaces(field)"
-      :error-messages="htmlSafeErrors"
-      :hint="htmlSafeHelp"
-      :max="field.max ?? undefined"
-      :min="field.min ?? undefined"
-      :model-value="(modelValue as number | null)"
+      :error-messages="numberErrors"
+      :messages="numberNotes"
+      :model-value="(modelValue as number | string | null)"
       @update:model-value="$emit('update:modelValue', $event)"
     />
 

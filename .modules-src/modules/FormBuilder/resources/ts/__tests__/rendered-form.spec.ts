@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file */
 import {beforeEach, describe, expect, it, vi} from "vitest"
+import {nextTick} from "vue"
 import {flushPromises, mount} from "@vue/test-utils"
 
 // The template plugin turns <v-alert> into an import of the real component,
@@ -119,16 +120,45 @@ describe("AppRenderedForm", () => {
 
   it("puts each problem under its own field, and clears it once that answer changes", async () => {
     http.get.mockResolvedValue({status: 200, data: form})
-    http.post.mockRejectedValue({status: 422, data: {message: "x", errors: {"answers.full_name": ["Full name is required."]}}})
+    http.post.mockRejectedValue({status: 422, data: {message: "x", errors: {"answers.full_name": ["This question is required."]}}})
     const wrapper = await open()
 
     await (wrapper.vm as unknown as {send: () => Promise<void>}).send()
     await flushPromises()
-    expect(wrapper.find(".field").text()).toContain("Full name is required.")
+    expect(wrapper.find(".field").text()).toContain("This question is required.")
     expect(toast).not.toHaveBeenCalled()
 
     ;(wrapper.vm as unknown as {setAnswer: (key: string, value: string) => void}).setAnswer("full_name", "Jane")
     await flushPromises()
     expect(wrapper.find(".field").text()).toBe("Full name")
+  })
+
+  // AppDateInput checks its date when it is left, and Enter sends without
+  // leaving. For one that does not exist it empties the answer, keeps what was
+  // typed on screen, and shows an error of its own.
+  it("does not send while a field says that what was typed in it is wrong", async () => {
+    http.get.mockResolvedValue({status: 200, data: form})
+    http.post.mockResolvedValue({status: 201, data: {message: "Thanks", id: 1}})
+    const wrapper = await open()
+    document.body.append(wrapper.element)
+    const {send} = wrapper.vm as unknown as {send: () => Promise<void>}
+
+    const date = wrapper.find(".field").element as HTMLElement
+    date.innerHTML = "<input>"
+    const input = date.querySelector("input")!
+    input.addEventListener("blur", async () => {
+      await nextTick()
+      date.classList.toggle("v-input--error", input.value === "02/30/2027")
+    })
+
+    input.value = "02/30/2027"
+    input.focus()
+    await send()
+    expect(http.post).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(input)
+
+    input.value = "02/28/2027"
+    await send()
+    expect(http.post).toHaveBeenCalledOnce()
   })
 })

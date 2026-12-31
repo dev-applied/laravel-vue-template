@@ -1,5 +1,6 @@
 import {computed, ref, shallowRef} from "vue"
 import useHttp from "@/composables/useHttp"
+import {numberProblem} from "@modules/FormBuilder/resources/ts/utils/formNumbers"
 
 export type FieldType =
   'text' | 'textarea' | 'email' | 'number' | 'date' |
@@ -23,8 +24,9 @@ export interface FormField {
   help?:        string | null
   placeholder?: string | null
   options?:     FormFieldOption[] | null
-  min?:         number | null
-  max?:         number | null
+  /** Text only in the editor's preview, while what is typed there is not a number yet. */
+  min?:         number | string | null
+  max?:         number | string | null
   /** Decimal places a number may have. Missing on forms saved before the setting existed. */
   decimals?:    number | null
 }
@@ -44,9 +46,6 @@ export interface RenderedForm {
   schema:          FormField[]
   successMessage?: string | null
 }
-
-/** Two when nothing is set, which is what every number field took before there was a setting. */
-export const decimalPlaces = (field: {decimals?: number | null}): number => field.decimals ?? 2
 
 /** A field's answer before anyone has touched it. */
 export function blankAnswer(field: FormField): FormAnswer {
@@ -106,9 +105,22 @@ export default function useForm(slug: string) {
     answers.value = blank
   }
 
+  /** A number the form will not take is not sent. Everything else is the server's to judge. */
+  function numberErrors(): Record<string, string[]> {
+    const found: Record<string, string[]> = {}
+    for (const field of fields.value) {
+      const problem = numberProblem(field, answers.value[field.key])
+      if (problem) found[`answers.${field.key}`] = [problem]
+    }
+
+    return found
+  }
+
   async function submit(): Promise<boolean> {
+    errors.value = numberErrors()
+    if (Object.keys(errors.value).length) return false
+
     submitting.value = true
-    errors.value = {}
 
     const response = await $http
       .post(`${endpoint}/submit`, {answers: answers.value})

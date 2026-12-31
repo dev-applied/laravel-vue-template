@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest"
-import {answerTo, askedAs, questionsThatFit, removedAnswers, splitAnswers, type FormResponse} from "../utils/formResponses"
+import {answerTo, askedAs, questionsThatFit, questionWidth, removedAnswers, splitAnswers, type FormResponse} from "../utils/formResponses"
 import type {FormField} from "../composables/useForm"
 
 const response: FormResponse = {
@@ -35,15 +35,25 @@ describe("reading responses after the form changed", () => {
 })
 
 describe("how many questions get a column", () => {
+  const texts = (count: number): FormField[] => Array.from({length: count}, (_, i) => field(`q${i}`, `Q${i}`))
+  const email: FormField = {key: "email", label: "Email", type: "email"}
+
   it("takes as many as fit beside the date and the button", () => {
     // 1440 wide with the side menu open leaves 1152 for the table.
-    expect(questionsThatFit(1152, 9)).toBe(5)
-    expect(questionsThatFit(802, 9)).toBe(3)
+    expect(questionsThatFit(1152, texts(9))).toBe(5)
+    expect(questionsThatFit(802, texts(9))).toBe(3)
+  })
+
+  it("counts an email question as wider, so that an address stays on one line", () => {
+    expect(questionWidth(email)).toBeGreaterThan(questionWidth(texts(1)[0]))
+    expect(questionsThatFit(1152, [texts(1)[0], email, ...texts(7)])).toBe(4)
+    expect(questionsThatFit(1152, [...texts(5), email])).toBe(5)
   })
 
   it("never leaves a column out that has room, or the table without one", () => {
-    expect(questionsThatFit(1152, 3)).toBe(3)
-    expect(questionsThatFit(0, 9)).toBe(1)
-    expect(questionsThatFit(1152, 0)).toBe(0)
+    expect(questionsThatFit(1152, texts(3))).toBe(3)
+    expect(questionsThatFit(0, texts(9))).toBe(1)
+    expect(questionsThatFit(0, [email])).toBe(1)
+    expect(questionsThatFit(1152, [])).toBe(0)
   })
 })

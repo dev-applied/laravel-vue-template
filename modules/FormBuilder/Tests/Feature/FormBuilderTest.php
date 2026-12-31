@@ -574,7 +574,7 @@ test('a required checkbox has to be ticked', function () {
 
     $this->postJson('/api/v1/forms/consent/submit', ['answers' => ['agreed' => false]])
         ->assertStatus(422)
-        ->assertJsonPath('errors', ['answers.agreed' => ['Tick “I agree” to continue.']]);
+        ->assertJsonPath('errors', ['answers.agreed' => ['Tick this box to continue.']]);
 });
 
 test('an optional checkbox can be left unticked', function () {
@@ -588,17 +588,57 @@ test('an optional checkbox can be left unticked', function () {
     expect(FormSubmission::first()->answers['news'])->toBeFalse();
 });
 
-test('an answer problem names the field by its label', function () {
+test('an answer problem is a short instruction', function (array $field, mixed $answer, string $message) {
     Form::factory()->publicForm()->create([
-        'slug'   => 'age',
-        'schema' => [['key' => 'age_years', 'label' => 'Your age', 'type' => 'number', 'min' => 18]],
+        'slug'   => 'ask',
+        'schema' => [['key' => 'how_many', 'label' => 'How many years have you volunteered before this?', ...$field]],
     ]);
 
-    $message = $this->postJson('/api/v1/forms/age/submit', ['answers' => ['age_years' => 5]])
+    $errors = $this->postJson('/api/v1/forms/ask/submit', ['answers' => ['how_many' => $answer]])
         ->assertStatus(422)
-        ->json('errors')['answers.age_years'][0];
+        ->json('errors');
 
-    expect($message)->toContain('Your age')->not->toContain('answers.');
+    // One each: "abc" is not also a number under 12.
+    expect($errors)->toBe(['answers.how_many' => [$message]])
+        ->and(FormSubmission::count())->toBe(0);
+})->with(function () {
+    $options = [['value' => 'a', 'label' => 'A'], ['value' => 'b', 'label' => 'B']];
+    $needed  = ['required' => true];
+
+    return [
+        'text left empty'         => [['type' => 'text', ...$needed], null, 'This question is required.'],
+        'long text left empty'    => [['type' => 'textarea', ...$needed], '', 'This question is required.'],
+        'email left empty'        => [['type' => 'email', ...$needed], null, 'This question is required.'],
+        'number left empty'       => [['type' => 'number', 'min' => 1, ...$needed], null, 'This question is required.'],
+        'date left empty'         => [['type' => 'date', ...$needed], null, 'This question is required.'],
+        'dropdown left empty'     => [['type' => 'select', 'options' => $options, ...$needed], null, 'Choose an option.'],
+        'radio left empty'        => [['type' => 'radio', 'options' => $options, ...$needed], null, 'Choose an option.'],
+        'pick several left empty' => [['type' => 'multiselect', 'options' => $options, ...$needed], [], 'Choose at least one option.'],
+        'box left unticked'       => [['type' => 'checkbox', ...$needed], false, 'Tick this box to continue.'],
+
+        'not an email'         => [['type' => 'email'], 'jane', 'Enter an email address, like name@example.com.'],
+        'not a date'           => [['type' => 'date'], 'someday', 'Enter a date.'],
+        'not a number'         => [['type' => 'number', 'min' => 5, 'max' => 12, 'decimals' => 0], 'abc', 'Enter a number.'],
+        'outside a range'      => [['type' => 'number', 'min' => 1, 'max' => 12], 42, 'Enter a number from 1 to 12.'],
+        'under a minimum'      => [['type' => 'number', 'min' => 0.5], 0, 'Enter a number of 0.5 or more.'],
+        'over a maximum'       => [['type' => 'number', 'max' => 12], 13, 'Enter a number of 12 or less.'],
+        'text too long'        => [['type' => 'text'], str_repeat('a', 1001), 'Use 1000 characters at most.'],
+        'long text too long'   => [['type' => 'textarea'], str_repeat('a', 10001), 'Use 10000 characters at most.'],
+        'not text'             => [['type' => 'text'], ['a'], 'Enter text.'],
+        'not a choice'         => [['type' => 'select', 'options' => $options], 'c', 'Choose from the list.'],
+        'not a list'           => [['type' => 'multiselect', 'options' => $options], 'a', 'Choose from the list.'],
+        'not a ticked box'     => [['type' => 'checkbox'], 'maybe', 'Tick the box or leave it empty.'],
+        'half a guest'         => [['type' => 'number', 'min' => 2, 'decimals' => 0], 1.5, 'Whole numbers only.'],
+        'half a guest as text' => [['type' => 'number', 'decimals' => 0], '1.5', 'Whole numbers only.'],
+    ];
+});
+
+test('the standard thank-you has no dash in it', function () {
+    Form::factory()->publicForm()->create(['slug' => 'intake', 'success_message' => null]);
+
+    $this->postJson('/api/v1/forms/intake/submit', ['answers' => ['full_name' => 'Jane', 'email' => 'jane@example.test']])
+        ->assertCreated()
+        ->assertJsonPath('message', 'Thanks. Your response has been recorded.');
 });
 
 test('responses read back in words, from the questions as they were asked', function () {
@@ -903,9 +943,9 @@ test('a number field takes the decimal places it is set to', function (?int $dec
 })->with([
     // Saved before the setting existed. It must go on taking what it took.
     'not set, an older form' => [null, [42, 1.25, 1.255], [], null],
-    'none'                   => [0, [42, -3], [1.5], 'Hours must be a whole number.'],
-    'one'                    => [1, [42, 1.5], [1.25], 'Hours can have 1 decimal place at most.'],
-    'two'                    => [2, [42, 1.5, 1.25], [1.255], 'Hours can have 2 decimal places at most.'],
+    'none'                   => [0, [42, -3], [1.5], 'Whole numbers only.'],
+    'one'                    => [1, [42, 1.5], [1.25], 'Use 1 decimal place at most.'],
+    'two'                    => [2, [42, 1.5, 1.25], [1.255], 'Use 2 decimal places at most.'],
 ]);
 
 test('the decimal places of a number field are 0, 1 or 2', function (mixed $decimals, int $status) {
@@ -917,6 +957,24 @@ test('the decimal places of a number field are 0, 1 or 2', function (mixed $deci
         ? $response->assertJsonPath('schema.0.decimals', $decimals)
         : $response->assertJsonPath('errors', ['schema.0.decimals' => ['The decimal places of field 1 must be 0, 1 or 2.']]);
 })->with([[0, 201], [1, 201], [2, 201], [3, 422], [-1, 422], ['two', 422], [[1], 422]]);
+
+test('a limit has to be an answer the field would take', function (array $field, array $errors) {
+    // The editor sends what was typed. 1.5 used to be rounded on its way out.
+    $response = $this->actingAs($this->user)
+        ->postJson('/api/v1/forms', ['name' => 'Hours', 'schema' => [['label' => 'Hours', 'type' => 'number', ...$field]]]);
+
+    $errors === []
+        ? $response->assertCreated()
+        : $response->assertStatus(422)->assertJsonPath('errors', $errors);
+})->with([
+    'half, in whole numbers' => [['min' => 1.5, 'decimals' => 0], ['schema.0.min' => ['The minimum of field 1 must be a whole number.']]],
+    'one place too many'     => [['max' => 4.25, 'decimals' => 1], ['schema.0.max' => ['The maximum of field 1 can have 1 decimal place at most.']]],
+    'three places'           => [['max' => 4.255, 'decimals' => 2], ['schema.0.max' => ['The maximum of field 1 can have 2 decimal places at most.']]],
+    'words'                  => [['min' => 'two', 'decimals' => 0], ['schema.0.min' => ['The minimum of field 1 must be a number.']]],
+    'whole'                  => [['min' => 1, 'max' => 12, 'decimals' => 0], []],
+    'fits'                   => [['min' => 0.5, 'max' => 4.25, 'decimals' => 2], []],
+    'an older form'          => [['min' => 0.125], []],
+]);
 
 test('a number field saved without the setting does not gain one', function () {
     $schema = [['key' => 'hours', 'label' => 'Hours', 'type' => 'number', 'required' => false]];

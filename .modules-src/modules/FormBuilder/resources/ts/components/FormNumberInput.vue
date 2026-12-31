@@ -1,46 +1,41 @@
 <script lang="ts" setup>
-import {ref} from "vue"
-import AppNumberInput from "@/components/fields/AppNumberInput.vue"
+import {ref, watch} from "vue"
+import AppTextField from "@/components/fields/AppTextField.vue"
+import {readNumber} from "@modules/FormBuilder/resources/ts/utils/formNumbers"
 
 /**
- * The kernel's number input, with two things changed.
+ * A text box that is read as a number. What is typed stays as it was typed, and
+ * text that is not a number is passed on as text, for the form to refuse.
  *
- * It passes on numbers only. For every key the kernel's input emits what is in
- * the box ("1.") and then the number that makes (1). Bound to both, the box was
- * redrawn with the number and lost its decimal point, so typing 1.25 made 125.
- * The number alone is enough: "1." is still 1, nothing is redrawn, and the
- * point stays.
- *
- * And it says so when a whole-number field leaves a decimal point out. 1.5
- * became 15 there without a word.
+ * Not the kernel's AppNumberInput, which rewrites the box on every key. It
+ * leaves out whatever does not fit, so 1.5 became 15 where only whole numbers
+ * are taken, 4.25 became 4.2 where one decimal place is, and the wrong number
+ * was sent.
  */
-const props = defineProps<{
-  modelValue: number | null
-  decimals:   number
-}>()
+const model = defineModel<number | string | null>({required: true})
 
-const emit = defineEmits<{"update:modelValue": [value: number | null]}>()
+defineProps<{decimals: number}>()
 
-const pointLeftOut = ref(false)
+const text = ref("")
 
-function onUpdate(value: string | number | null) {
-  if (typeof value !== "string") emit("update:modelValue", value)
-}
+// Only when it changed somewhere else. "1." and "1,000" read as 1 and 1000, and
+// must not turn into that while somebody is typing.
+watch(model, (value) => {
+  if (readNumber(text.value) !== value) text.value = String(value ?? "")
+}, {immediate: true})
 
-function onBeforeInput(event: Event) {
-  if (props.decimals === 0 && /^[.,]$/.test((event as InputEvent).data ?? "")) pointLeftOut.value = true
+function onType(typed: string | null | undefined) {
+  text.value = typed ?? ""
+  model.value = readNumber(text.value)
 }
 </script>
 
 <template>
   <!-- `numeric` gives a phone's keypad no decimal point to press. -->
-  <AppNumberInput
-    :decimals="decimals"
+  <AppTextField
     :inputmode="decimals === 0 ? 'numeric' : 'decimal'"
-    :messages="pointLeftOut ? 'Whole numbers only. The decimal point was left out.' : undefined"
-    :model-value="modelValue"
-    @beforeinput="onBeforeInput"
-    @focus="pointLeftOut = false"
-    @update:model-value="onUpdate"
+    :model-value="text"
+    :rules="[]"
+    @update:model-value="onType"
   />
 </template>

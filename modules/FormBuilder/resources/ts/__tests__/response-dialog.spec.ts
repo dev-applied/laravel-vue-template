@@ -13,6 +13,7 @@ vi.mock("vuetify/components/VCard", async () => {
 })
 
 import AppDialog from "@/components/AppDialog.vue"
+import FormAnswerText from "../components/FormAnswerText.vue"
 import FormResponseDialog from "../components/FormResponseDialog.vue"
 import type {FormResponse} from "../utils/formResponses"
 
@@ -45,5 +46,35 @@ describe("FormResponseDialog", () => {
 
     draw(["full_name"], true).findComponent(AppDialog).vm.$emit("after-enter")
     expect(scroll).toHaveBeenCalledOnce()
+  })
+
+  it("lets an email address break after its @ and nowhere else", () => {
+    const wrapper = mount(FormResponseDialog, {props: {
+      modelValue: true, showRemoved: false, fields: [{key: "email", label: "Email", type: "email" as const}],
+      response: {
+        ...response,
+        user:    {id: 1, email: "sender@example.test"},
+        answers: [{key: "email", label: "Email", type: "email" as const, value: "v2visitor@example.test", display: "v2visitor@example.test"}],
+      },
+    }})
+
+    const whole = (selector: string) => wrapper.findAll(`${selector} .form-answer-text__whole`).map((part) => part.text())
+    expect(wrapper.find("dd").text()).toBe("v2visitor@example.test")
+    expect(whole("dd")).toEqual(["v2visitor@", "example.test"])
+    expect(whole("p")).toEqual(["sender@", "example.test"])
+  })
+})
+
+describe("FormAnswerText", () => {
+  it.each([
+    ["Jane", []],
+    ["Write to jane@example.test, or call.", ["jane@", "example.test,"]],
+    ["a@b.test and first-last@my-site.test", ["a@", "b.test", "first-last@", "my-site.test"]],
+    ["Meet @ 5", []],
+  ])("leaves %s as it reads and keeps %j together", (text, whole) => {
+    const wrapper = mount(FormAnswerText, {props: {text}})
+
+    expect(wrapper.element.textContent).toBe(text)
+    expect(wrapper.findAll(".form-answer-text__whole").map((part) => part.text())).toEqual(whole)
   })
 })

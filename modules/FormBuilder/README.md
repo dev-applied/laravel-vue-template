@@ -57,7 +57,8 @@ Types: `text`, `textarea`, `email`, `number`, `date`, `select`, `multiselect`,
 `email` draw a `placeholder`. A required `checkbox` has to be ticked. `number`
 takes `min`, `max` and `decimals` (0, 1 or 2). Without `decimals` the page takes
 two and the server any number, which is how forms saved before the setting
-existed go on working. The editor gives a new number field 0.
+existed go on working. The editor gives a new number field 0. A limit may have
+no more decimal places than the answers.
 
 A choice's `value` may be text, a number, or true and false. Its type is kept.
 
@@ -79,6 +80,16 @@ anyone drop the `required` off a field or invent one.
 **Only declared keys are stored.** Anything else the client sent is discarded.
 A submissions export is read by people, and unexpected keys are how junk gets
 in front of them.
+
+**A typed number is never changed.** The page does not use the kernel's
+`AppNumberInput`, which drops whatever does not fit: 1.5 went out as 15 where
+only whole numbers are taken. The box keeps what was typed, the error says what
+to do about it, and the form is not sent until it is put right.
+
+**An answer error is an instruction, not a sentence about the question.** The
+question is right above it and can be long. `FieldType::messagesFor()` has the
+words for every rule. Number problems are also found in the page, by
+`utils/formNumbers.ts`, in the same words.
 
 **A choice field only accepts its declared choices.** Without that the dropdown
 is a free-text field and the options are a suggestion.

@@ -28,8 +28,9 @@ export interface EditorField {
   required:    boolean
   help:        string
   placeholder: string
-  min:         number | null
-  max:         number | null
+  /** Text when what was typed is not a number. The server says so. */
+  min:         number | string | null
+  max:         number | string | null
   /** Null on a number field saved before the setting existed, and left that way until the author picks one. */
   decimals:    number | null
   choices:     EditorChoice[]

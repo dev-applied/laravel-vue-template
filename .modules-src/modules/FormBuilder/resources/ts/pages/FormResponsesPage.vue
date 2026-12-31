@@ -3,16 +3,17 @@ import {defineComponent, markRaw} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppPageHeader from "@/components/AppPageHeader.vue"
 import AppPaginationTable from "@/components/AppPaginationTable.vue"
+import FormAnswerText from "@modules/FormBuilder/resources/ts/components/FormAnswerText.vue"
 import FormResponseDialog from "@modules/FormBuilder/resources/ts/components/FormResponseDialog.vue"
 import type {FormField} from "@modules/FormBuilder/resources/ts/composables/useForm"
 import {
-  answerTo, askedAs, QUESTION, questionsThatFit, removedAnswers, submittedAt, type FormResponse,
+  ACTION, answerTo, askedAs, questionsThatFit, questionWidth, removedAnswers, SENT, submittedAt, type FormResponse,
 } from "@modules/FormBuilder/resources/ts/utils/formResponses"
 
 /** What people sent, one row per response, newest first. */
 export default defineComponent({
   name: "FormResponsesPage",
-  components: {AppEmptyState, AppPageHeader, AppPaginationTable, FormResponseDialog},
+  components: {AppEmptyState, AppPageHeader, AppPaginationTable, FormAnswerText, FormResponseDialog},
   props: {
     id: {type: [Number, String], required: true},
   },
@@ -38,16 +39,16 @@ export default defineComponent({
     columns(): FormField[] {
       return this.$vuetify.display.xs
         ? this.questions
-        : this.questions.slice(0, questionsThatFit(this.width, this.questions.length))
+        : this.questions.slice(0, questionsThatFit(this.width, this.questions))
     },
     headers(): Record<string, unknown>[] {
       return [
-        {title: "Sent", key: "createdAt", sortable: false},
+        {title: "Sent", key: "createdAt", sortable: false, minWidth: SENT},
         // Prefixed: a field's own key could be "actions".
         ...this.columns.map((field) => ({
-          title: field.label, key: `answer-${field.key}`, sortable: false, minWidth: QUESTION,
+          title: field.label, key: `answer-${field.key}`, sortable: false, minWidth: questionWidth(field),
         })),
-        {title: "", key: "actions", sortable: false, align: "end" as const, width: 64},
+        {title: "", key: "actions", sortable: false, align: "end" as const, width: ACTION},
       ]
     },
   },
@@ -186,7 +187,7 @@ export default defineComponent({
             v-if="item.user"
             class="text-body-small text-medium-emphasis response-cell"
           >
-            by {{ item.user.email }}
+            by <FormAnswerText :text="item.user.email" />
           </div>
           <button
             v-if="removedNote(item)"
@@ -209,7 +210,7 @@ export default defineComponent({
             v-if="answerTo(item, field)?.display"
             class="response-cell__answer"
           >
-            {{ answerTo(item, field)?.display }}
+            <FormAnswerText :text="answerTo(item, field)?.display ?? ''" />
           </div>
           <span
             v-else
@@ -270,6 +271,12 @@ export default defineComponent({
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
+}
+
+/* On a phone the question and its answer share the row half and half. A short
+   question gives the answer what it does not use. */
+:deep(.v-data-table__tr--mobile > td) {
+  grid-template-columns: fit-content(50%) 1fr;
 }
 
 .removed-note {

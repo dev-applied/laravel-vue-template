@@ -45,27 +45,20 @@ class FormSubmissionController extends Controller
         // Rules are built from the SERVER's copy of the schema. Trusting a
         // schema sent by the client would let anyone drop the `required` off a
         // field, or invent one.
-        $rules      = [];
-        $messages   = [];
-        $attributes = [];
+        $rules    = [];
+        $messages = [];
 
         foreach ($fields as $field) {
-            $key = $field['key'];
+            $path = 'answers.'.$field['key'];
 
-            $rules['answers.'.$key]                = FieldType::rulesFor($field);
-            $messages['answers.'.$key.'.required'] = ($field['label'] ?? $key).' is required.';
-            $messages['answers.'.$key.'.accepted'] = 'Tick “'.($field['label'] ?? $key).'” to continue.';
-            $messages['answers.'.$key.'.decimal']  = ($field['label'] ?? $key).match ($field['decimals'] ?? null) {
-                0       => ' must be a whole number.',
-                1       => ' can have 1 decimal place at most.',
-                default => ' can have 2 decimal places at most.',
-            };
-            // Every other message names the field too, and "answers.age_years"
-            // means nothing to the person filling it in.
-            $attributes['answers.'.$key] = $field['label'] ?? $key;
+            $rules[$path] = FieldType::rulesFor($field);
+
+            foreach (FieldType::messagesFor($field) as $rule => $message) {
+                $messages["{$path}.{$rule}"] = $message;
+            }
         }
 
-        $validated = Validator::make($request->all(), $rules, $messages, $attributes)->validate();
+        $validated = Validator::make($request->all(), $rules, $messages)->validate();
 
         // Only declared keys are kept. Anything else the client sent is
         // discarded rather than stored — a submissions export is read by
@@ -88,7 +81,7 @@ class FormSubmissionController extends Controller
         ]);
 
         return response()->json([
-            'message' => $form->success_message ?: 'Thanks — your response has been recorded.',
+            'message' => $form->success_message ?: 'Thanks. Your response has been recorded.',
             'id'      => $submission->getKey(),
         ], 201);
     }

@@ -48,17 +48,21 @@ export function splitAnswers(response: FormResponse, fields: FormField[]): {curr
 export const removedAnswers = (response: FormResponse, fields: FormField[]): ResponseAnswer[] =>
   splitAnswers(response, fields).removed.filter((answer) => answer.display !== null)
 
-// The Sent column, the button at the end, and one question, in pixels. A
-// question gets room for an ordinary email address on one line.
-const SENT = 184
-const ACTION = 64
-export const QUESTION = 176
+// The Sent column and the button at the end, in pixels.
+export const SENT = 184
+export const ACTION = 64
+
+/** The room a question's column gets. For an email that is about 40 characters on a line. */
+export const questionWidth = (field: FormField): number => field.type === "email" ? 320 : 176
 
 /**
  * How many questions fit side by side in a table this wide. The rest are read
  * by opening a response: a table that scrolled sideways inside itself looked
  * complete with half its columns out of sight.
  */
-export function questionsThatFit(width: number, questions: number): number {
-  return Math.min(questions, Math.max(1, Math.floor((width - SENT - ACTION) / QUESTION)))
+export function questionsThatFit(width: number, questions: FormField[]): number {
+  let room = width - SENT - ACTION
+  const tooMany = questions.findIndex((field) => (room -= questionWidth(field)) < 0)
+
+  return tooMany === -1 ? questions.length : Math.max(1, tooMany)
 }

@@ -13,9 +13,9 @@ const {input, slots} = vi.hoisted(() => ({
       inheritAttrs: false,
       setup: (_, {attrs}) => () => h("div", [
         h("input", {
-          id: attrs.id, "aria-labelledby": attrs["aria-labelledby"], "aria-required": attrs["aria-required"], "data-decimals": attrs.decimals,
+          id: attrs.id, "aria-labelledby": attrs["aria-labelledby"], "aria-required": attrs["aria-required"],
         }),
-        html ? h("p", {innerHTML: [attrs.hint, ...(attrs["error-messages"] as string[] ?? [])].join(" ")}) : null,
+        html ? h("p", {innerHTML: [attrs.hint, attrs.messages, attrs["error-messages"]].flat().filter(Boolean).join(" ")}) : null,
       ]),
     })}
   },
@@ -25,7 +25,6 @@ const {input, slots} = vi.hoisted(() => ({
   },
 }))
 vi.mock("@/components/fields/AppTextField.vue", input(true))
-vi.mock("@/components/fields/AppNumberInput.vue", input(true))
 vi.mock("@/components/fields/AppTextarea.vue", input())
 vi.mock("@/components/fields/AppSelect.vue", input())
 vi.mock("@/components/fields/AppDateInput.vue", input())
@@ -76,9 +75,5 @@ describe("AppFormField", () => {
     expect(announced(true).attributes("aria-required")).toBe("true")
     expect(draw({type, required: false}).text()).not.toContain("*")
     expect(announced(false).exists()).toBe(false)
-  })
-
-  it.each([[0, "0"], [1, "1"], [2, "2"], [undefined, "2"]])("with decimals set to %s, takes %s", (decimals, shown) => {
-    expect(draw({type: "number", decimals}).find("input").attributes("data-decimals")).toBe(shown)
   })
 })

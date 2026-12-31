@@ -4,7 +4,7 @@ import AppSelect from "@/components/fields/AppSelect.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
 import FormChoicesEditor from "@modules/FormBuilder/resources/ts/components/FormChoicesEditor.vue"
 import FormNumberInput from "@modules/FormBuilder/resources/ts/components/FormNumberInput.vue"
-import {decimalPlaces} from "@modules/FormBuilder/resources/ts/composables/useForm"
+import {decimalPlaces} from "@modules/FormBuilder/resources/ts/utils/formNumbers"
 import {
   FIELD_TYPES, hasChoices, hasPlaceholder, type EditorField,
 } from "@modules/FormBuilder/resources/ts/utils/formSchema"
@@ -36,7 +36,7 @@ defineEmits<{
 }>()
 
 const DECIMALS = [
-  {value: 0, title: "Whole numbers"},
+  {value: 0, title: "None"},
   {value: 1, title: "1 (like 4.5)"},
   {value: 2, title: "2 (like 4.25)"},
 ]
@@ -161,7 +161,7 @@ watch(() => props.errors, (errors) => {
               :decimals="decimalPlaces(field)"
               :error-messages="errors.min"
               hide-details="auto"
-              label="Smallest allowed"
+              label="Minimum"
             />
           </v-col>
           <v-col
@@ -173,7 +173,7 @@ watch(() => props.errors, (errors) => {
               :decimals="decimalPlaces(field)"
               :error-messages="errors.max"
               hide-details="auto"
-              label="Largest allowed"
+              label="Maximum"
             />
           </v-col>
           <!-- Not v-model: a field saved before this setting existed shows the 2

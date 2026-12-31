@@ -55,9 +55,11 @@ class FieldType
             ? array_column((array) ($field['options'] ?? []), 'value')
             : [];
 
+        // One instruction at a time: "abc" is not also a number under 12.
+        //
         // An unticked box sends false, and `required` counts false as an answer,
         // so "I agree to the terms" was accepted unticked.
-        $rules = [match (true) {
+        $rules = ['bail', match (true) {
             $required && $type === self::CHECKBOX => 'accepted',
             $required                             => 'required',
             default                               => 'nullable',
@@ -101,6 +103,52 @@ class FieldType
         }
 
         return $rules;
+    }
+
+    /**
+     * What to say when an answer breaks one of those rules: a short instruction
+     * that does not repeat the question, which is right above it and can be a
+     * whole sentence. A rule added above needs its words here.
+     *
+     * @param  array<string, mixed>  $field
+     * @return array<string, string>
+     */
+    public static function messagesFor(array $field): array
+    {
+        $type = $field['type'] ?? self::TEXT;
+        $min  = $field['min'] ?? null;
+        $max  = $field['max'] ?? null;
+
+        // The page checks a number before it is sent, and says the same:
+        // numberProblem() in resources/ts/utils/formNumbers.ts.
+        $range = match (true) {
+            $min !== null && $max !== null => "Enter a number from {$min} to {$max}.",
+            $min !== null                  => "Enter a number of {$min} or more.",
+            default                        => "Enter a number of {$max} or less.",
+        };
+
+        return [
+            'accepted' => 'Tick this box to continue.',
+            'required' => match ($type) {
+                self::SELECT, self::RADIO => 'Choose an option.',
+                self::MULTISELECT         => 'Choose at least one option.',
+                default                   => 'This question is required.',
+            },
+            'array'   => 'Choose from the list.',
+            'boolean' => 'Tick the box or leave it empty.',
+            'date'    => 'Enter a date.',
+            'decimal' => match ($field['decimals'] ?? null) {
+                0       => 'Whole numbers only.',
+                1       => 'Use 1 decimal place at most.',
+                default => 'Use 2 decimal places at most.',
+            },
+            'email'   => 'Enter an email address, like name@example.com.',
+            'in'      => 'Choose from the list.',
+            'max'     => $type === self::NUMBER ? $range : 'Use :max characters at most.',
+            'min'     => $range,
+            'numeric' => 'Enter a number.',
+            'string'  => 'Enter text.',
+        ];
     }
 
     /**

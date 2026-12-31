@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import {computed, ref} from "vue"
 import AppDialog from "@/components/AppDialog.vue"
+import FormAnswerText from "@modules/FormBuilder/resources/ts/components/FormAnswerText.vue"
 import type {FormField} from "@modules/FormBuilder/resources/ts/composables/useForm"
 import {splitAnswers, submittedAt, type FormResponse} from "@modules/FormBuilder/resources/ts/utils/formResponses"
 
@@ -47,7 +48,8 @@ function onOpened() {
     <template #body>
       <v-card-text v-if="response">
         <p class="text-body-medium text-medium-emphasis mb-4">
-          Sent {{ submittedAt(response) }} by {{ response.user?.email ?? 'someone who was not signed in' }}
+          Sent {{ submittedAt(response) }} by
+          <FormAnswerText :text="response.user?.email ?? 'someone who was not signed in'" />
         </p>
         <template
           v-for="section in sections"
@@ -72,7 +74,7 @@ function onOpened() {
                 class="text-body-large response-answer ms-0 mb-4"
                 :class="{'text-medium-emphasis': answer.display === null}"
               >
-                {{ answer.display ?? 'No answer' }}
+                <FormAnswerText :text="answer.display ?? 'No answer'" />
               </dd>
             </template>
           </dl>
