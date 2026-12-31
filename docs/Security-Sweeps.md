@@ -2,6 +2,36 @@
 
 Log of periodic security-debt sweeps on the template repo. Append a section per sweep so the next person can see the cadence and pick up where the last one left off.
 
+## Sweep: 2026-12-30 (npm)
+
+**Trigger:** `npm audit` listed 32 advisories (4 critical, 9 high, 19 moderate), including axios, vite and vitest. The Composer side is its own pull request (template PR 75).
+
+**Approach:** `npm update` for everything in range, then five major versions by hand. `npm audit` now reports 0.
+
+### Major versions
+
+| Package | From | To | What had to change |
+| --- | --- | --- | --- |
+| vitest | 3.2.7 | 5.1.2 | Nothing. |
+| jsdom | 25.0.1 | 29.1.1 | Nothing. jsdom 30 and later need a newer Node 22 than the 22.16.0 our deploys use. |
+| @types/jsdom | 21.1.7 | 30.0.0 | Nothing. There is no 29. |
+| @sentry/vite-plugin | 4.9.1 | 11.30.0 | Nothing. Every option we pass still exists. |
+| @unhead/vue | 2.1.17 | 3.5.5 | `@unhead/addons` is gone. `vite.config.ts` imports `Unhead` from `@unhead/vue/vite`. |
+
+Unhead moved because 2.1.18 and later pull in a vulnerable parse5, while 2.1.17 lacks three published cross-site scripting fixes that `npm audit` does not list.
+
+### Overrides to remove later
+
+`package.json` has two `overrides` entries. Both cover build or test tooling that never ships to users.
+
+- **`@sentry/bundler-plugins` uses `glob ^15.0.5`.** It clears GHSA-ph72-6qx5-m2gq, published while this sweep was running. The newest @sentry/vite-plugin (11.30.0) only allows glob 14, and every glob 14 is affected. The advisory needs glob's `includeChildMatches` option, which the plugin does not use. Delete the entry once @sentry/vite-plugin allows glob 15 or later.
+- **`js-beautify ^2.1.0`**, which `@vue/test-utils` uses. It clears the same advisory plus GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Version 2.1.0 asks for Node 22.22.2 and our containers and deploys run 22.16.0, where npm warns, installs it, and the tests pass. Delete the entry once `@vue/test-utils` requires js-beautify 2.1 or later on its own.
+
+### In-range updates that needed a code change
+
+- **vuetify 4.2.0 to 4.4.3:** `VMaskInput` left labs, so it is imported from `vuetify/components/VMaskInput`. Its named masks (`mask="phone"`) no longer exist. A half-typed value now fails form validation, and Vuetify shows no message for it, so `AppMaskField` adds "Finish filling in this field".
+- **eslint-plugin-vue 10.11.0 to 10.14.0:** it now reports a prop declared by both `defineModel()` and `defineProps()`. `AppFileUpload` in the Files module did that with `modelValue`.
+
 ## Sweep — 2026-07-23
 
 **Trigger:** 37 open Dependabot alerts on `master` (1 critical, 7 high, 23 moderate, 6 low) — 23 composer + 14 npm. Normal accumulation since the 2026-05-14 sweep; the `dependabot.yml` `target-branch` root cause was already fixed then, so auto-PRs *are* opening now (15 open Dependabot PRs at sweep time), they just hadn't been merged. CI is disabled on this repo, so nothing lands automatically.

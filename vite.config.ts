@@ -5,7 +5,7 @@ import {defineConfig, loadEnv, normalizePath, type Plugin, type UserConfig} from
 import vue from '@vitejs/plugin-vue'
 import laravel from 'laravel-vite-plugin'
 import Vuetify, {transformAssetUrls} from 'vite-plugin-vuetify'
-import UnheadVite from '@unhead/addons/vite'
+import {Unhead} from '@unhead/vue/vite'
 import {sentryVitePlugin} from "@sentry/vite-plugin"
 import {relative, resolve} from "path"
 import versioningPlugin from "./resources/ts/plugins/versioning/viteVersioningPlugin"
@@ -61,7 +61,7 @@ export default defineConfig(({mode, command}) => {
         input: ['resources/scss/main.scss', 'resources/ts/main.ts'],
         refresh: true,
       })]),
-      UnheadVite(),
+      Unhead(),
       vue({
         template: {
           transformAssetUrls

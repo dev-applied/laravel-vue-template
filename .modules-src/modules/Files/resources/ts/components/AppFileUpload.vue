@@ -79,10 +79,6 @@ const internalFile = ref<App.Models.File | undefined>()
 const loading = ref(false)
 const {$http, $error} = useHttp()
 const props = defineProps({
-  modelValue: {
-    type: [Number, String],
-    default: undefined
-  },
   label: {
     type: String,
     default: 'File Upload'

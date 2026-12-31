@@ -2,7 +2,7 @@ import {createVuetify, type ThemeDefinition} from "vuetify"
 import {aliases, md} from 'vuetify/iconsets/md'
 import 'material-design-icons-iconfont/dist/material-design-icons.css'
 import {VBtn} from 'vuetify/components/VBtn'
-import {VMaskInput} from 'vuetify/labs/VMaskInput'
+import {VMaskInput} from 'vuetify/components/VMaskInput'
 
 const lightTheme: ThemeDefinition = {
   dark: false,
