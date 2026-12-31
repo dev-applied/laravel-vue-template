@@ -1,10 +1,19 @@
 <template>
   <div class="app-wizard">
+    <!-- hide-actions: given items, v-stepper draws its own Previous/Next row,
+         which knows nothing about `valid`. That row let a user move past a
+         step this component had locked (the import wizard went to Preview
+         with no file), and it doubled the buttons below.
+         mobile-breakpoint: under 600px the stepper shows numbers only. With
+         four titles they ran into each other ("FileMap columns"); the current
+         step's title shows above its content instead. -->
     <v-stepper
       v-model="current"
       :items="stepTitles"
       :alt-labels="altLabels"
       flat
+      hide-actions
+      mobile-breakpoint="sm"
       class="bg-transparent"
     />
 
@@ -13,6 +22,9 @@
       class="mt-4"
     >
       <v-card-text class="pa-4">
+        <div class="app-wizard__phone-title d-sm-none text-title-small mb-3">
+          {{ steps[current - 1]?.title }}
+        </div>
         <slot :name="`step-${current}`" />
       </v-card-text>
 
@@ -85,10 +97,11 @@ const current = computed({
   set: (v) => emit("update:modelValue", v),
 })
 
-// Prefix invalid steps with a warning glyph — without per-step v-slot
-// gymnastics, this stays both terse and Vuetify-version-agnostic.
+// A warning glyph marks an EARLIER step that is no longer valid (the user
+// went back and changed it). Steps not reached yet are incomplete, not wrong:
+// marking them put a warning on File and Preview before anything was done.
 const stepTitles = computed(() =>
-  props.steps.map(s => s.valid === false ? `⚠ ${s.title}` : s.title),
+  props.steps.map((s, i) => s.valid === false && i + 1 < current.value ? `⚠ ${s.title}` : s.title),
 )
 
 const isLast     = computed(() => current.value === props.steps.length)

@@ -27,6 +27,9 @@ export default defineComponent({
       loadingTargets: true,
       targetKey: null as string | null,
       file: null as File | null,
+      // The server's reasons for refusing the file, shown on the file field
+      // rather than in a toast that leaves the field looking fine.
+      uploadErrors: [] as string[],
       uploading: false,
       importId: null as number | null,
       headers: [] as string[],
@@ -43,16 +46,45 @@ export default defineComponent({
     steps() {
       return [
         {title: "File", valid: !!this.importId},
-        {title: "Map columns", valid: this.requiredMapped},
+        // Done once the preview has run, not once the columns are mapped:
+        // the wizard's Next went on to an empty Preview step otherwise.
+        {title: "Map columns", valid: !!this.dryRun},
         {title: "Preview", valid: !!this.dryRun},
         {title: "Import"},
       ]
+    },
+    /** "Name (required), Description": what the file's header row should hold. */
+    expectedColumns(): string {
+      const target = this.target
+      if (!target) return ""
+
+      return Object.entries(target.fields)
+        .map(([field, label]) => target.required.includes(field) ? `${label} (required)` : label)
+        .join(", ")
     },
     requiredMapped(): boolean {
       return (this.target?.required ?? []).every(field => !!this.mapping[field])
     },
     headerOptions() {
       return [{title: "— not mapped —", value: ""}, ...this.headers.map(h => ({title: h, value: h}))]
+    },
+  },
+  watch: {
+    // A different file or target makes the upload stale (its headers and
+    // mapping belong to the old file), so Next waits for a new upload.
+    file() {
+      this.uploadErrors = []
+      this.resetUpload()
+    },
+    targetKey() {
+      this.resetUpload()
+    },
+    // A mapping changed after the preview makes that preview stale.
+    mapping: {
+      deep: true,
+      handler() {
+        this.dryRun = null
+      },
     },
   },
   async created() {
@@ -73,6 +105,10 @@ export default defineComponent({
 
       const response = await this.$http.post("/imports", body).catch(e => e)
       this.uploading = false
+      if (response.status === 422 && response.data?.errors?.file) {
+        this.uploadErrors = response.data.errors.file
+        return
+      }
       if (this.$error(response.status, response.data?.message)) return
 
       this.importId = response.data.import.id
@@ -100,6 +136,14 @@ export default defineComponent({
 
       useMessageStore().addSuccess("Import started.")
       await this.$router.push(this.$routeTo(this.ROUTES.IMPORTS))
+    },
+    /** "1 row", "3 rows": the Preview step said "1 rows". */
+    rowCount(n: number): string {
+      return `${n} ${n === 1 ? "row" : "rows"}`
+    },
+    resetUpload() {
+      this.importId = null
+      this.dryRun   = null
     },
     cleanMapping(): Record<string, string> {
       // Drop "— not mapped —" entries; the API validates mapping.* as required.
@@ -158,14 +202,22 @@ export default defineComponent({
             :items="targets.map(t => ({title: t.label, value: t.key}))"
             label="What are you importing?"
           />
+          <p
+            v-if="target"
+            class="text-body-medium text-medium-emphasis mb-3"
+          >
+            The first row of the file names its columns. {{ target.label }} uses: {{ expectedColumns }}.
+          </p>
           <v-file-input
             v-model="file"
             label="CSV file"
-            accept=".csv,text/csv"
+            accept=".csv,.txt,text/csv,text/plain"
+            :error-messages="uploadErrors"
             prepend-icon="upload_file"
           />
           <v-btn
             color="primary"
+            class="mt-2"
             :disabled="!file || !targetKey"
             :loading="uploading"
             @click="upload"
@@ -243,7 +295,7 @@ export default defineComponent({
               color="info"
               label
             >
-              {{ dryRun.total }} rows
+              {{ rowCount(dryRun.total) }}
             </v-chip>
             <v-chip
               color="success"
@@ -265,7 +317,7 @@ export default defineComponent({
             variant="tonal"
             class="mb-3"
           >
-            Failing rows are skipped — the rest still import.
+            Failing rows are skipped. The rest still import.
           </v-alert>
 
           <v-table
@@ -291,8 +343,8 @@ export default defineComponent({
 
       <template #step-4>
         <p class="text-body-medium">
-          Ready to import {{ dryRun?.imported ?? 0 }} rows. Press
-          <strong>Start import</strong> to begin — it runs in the background and
+          Ready to import {{ rowCount(dryRun?.imported ?? 0) }}. Press
+          <strong>Start import</strong> to begin. It runs in the background and
           appears in your import history.
         </p>
       </template>

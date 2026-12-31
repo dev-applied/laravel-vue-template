@@ -18,4 +18,16 @@ class StoreImportRequest extends FormRequest
             'file'   => ['required', 'file', 'mimes:csv,txt', 'max:20480'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            // The check reads the file's contents, not its name, so a renamed
+            // spreadsheet or image named .csv fails it. The default message
+            // ("must be a file of type: csv, txt") read as wrong for a file
+            // that plainly ends in .csv.
+            'file.mimes' => 'This file is not CSV or plain text inside. Save it from your spreadsheet as CSV and choose it again.',
+        ];
+    }
 }
