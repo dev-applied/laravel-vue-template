@@ -28,7 +28,8 @@
 <script lang="ts" setup>
 import {computed, useAttrs} from "vue"
 import type {ComponentSlots} from 'vue-component-type-helpers'
-import {VMaskInput} from "vuetify/labs/components"
+import {useMask} from "vuetify"
+import {VMaskInput} from "vuetify/components/VMaskInput"
 
 
 defineSlots<ComponentSlots<typeof VMaskInput>>()
@@ -37,10 +38,17 @@ type Props = /* @vue-ignore */InstanceType<typeof VMaskInput>["$props"]
 
 defineProps<Props>()
 
-// Make all useAttrs keys camelCase
-const maskFieldProps = computed(() => {
-  return useAttrs()
-})
+const attrs = useAttrs()
+const {isComplete, mask: format} = useMask(attrs as unknown as Parameters<typeof useMask>[0])
+
+// Vuetify 4.4 marks a half-typed value invalid but gives no message, so the
+// field turned red and blocked Save without saying why.
+const completeRule = (value: unknown) => !attrs.mask || !value || isComplete(format(String(value))) || "Finish filling in this field"
+
+const maskFieldProps = computed(() => ({
+  ...attrs,
+  rules: [...(attrs.rules as any[] | undefined ?? []), completeRule],
+}))
 
 const internalValue = defineModel<any>()
 </script>

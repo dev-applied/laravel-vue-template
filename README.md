@@ -50,15 +50,15 @@ After cloning this template into a new project directory:
 | Package                  | Purpose                                              |
 | ------------------------ | ---------------------------------------------------- |
 | `vue ^3`                 | Framework (Options API + `defineComponent` style)    |
-| `vuetify ^3`             | Component library (Material design)                  |
+| `vuetify ^4`             | Component library (Material design)                  |
 | `pinia ^3`               | State (`stores/`: app, message, user)                |
 | `vue-router ^4`          | Routing — uses a custom DSL in `resources/ts/router/`|
 | `@sentry/vue ^10`        | Frontend error monitoring                            |
-| `@unhead/vue ^2`         | Head/meta management                                 |
+| `@unhead/vue ^3`         | Head/meta management                                 |
 | `@vueuse/core ^13`       | Composition utilities                                |
 | `axios ^1`               | HTTP — wrapped in the `axios.ts` plugin              |
 | `dayjs`                  | Dates — wrapper in `utils/dayjs.ts`                  |
-| `vite ^7`, `vitest ^3`   | Build + tests                                        |
+| `vite ^7`, `vitest ^5`   | Build + tests                                        |
 | `@capacitor/core ^8.5`   | Native runtime (see [Mobile (Capacitor)](#mobile-capacitor)) |
 
 **Component library** (`resources/ts/components/`):
