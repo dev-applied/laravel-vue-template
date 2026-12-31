@@ -148,14 +148,20 @@ const inputFiles = (inputFiles: File[]) => {
       message: null,
     }
 
+    // Bytes, like the default and like AppFileUpload.
+    if (file.size > props.maxSize) {
+      fakeFile.status = "error"
+      fakeFile.message = `File ${file.name} size must be less than ${Math.floor(props.maxSize / 1_000_000)} MB`
+      if (props.multiple) {
+        files.value.push(fakeFile)
+      } else {
+        files.value = [fakeFile]
+      }
+      return
+    }
+
     if (props.multiple) {
       files.value.push(fakeFile)
-      if (file.size / 1_000_000 > props.maxSize) {
-        fakeFile.status = "error"
-        fakeFile.message = `File ${file.name} size must be less than ${props.maxSize} MB`
-        return
-      }
-
       if (props.accept.length && !new MimeMatcher(...props.accept).match(file.type)) {
         fakeFile.status = "error"
         fakeFile.message = `File ${file.name} is an unsupported file format`

@@ -88,8 +88,11 @@ class FileController extends Controller
      * so a bound model answered 404 for a missing id and 403 for a real one,
      * which let anybody count the files.
      */
-    public function signed(string $file, string $size): RedirectResponse|StreamedResponse
+    public function signed(Request $request, string $file, string $size): RedirectResponse|StreamedResponse
     {
+        // `signed` accepts a URL with no expiry, and every link issued here has one.
+        abort_unless($request->has('expires'), 403);
+
         return $this->send(File::query()->findOrFail($file), $size);
     }
 
@@ -208,6 +211,12 @@ class FileController extends Controller
         // The header takes no slash in either name, and no % in the ASCII one.
         $name     = str_replace(['/', '\\'], '-', $file->name);
         $fallback = str_replace(['/', '\\', '%'], '-', Str::ascii($name));
+
+        // A name written only in Chinese or emoji leaves nothing but its
+        // extension, or nothing at all, and an empty fallback is refused.
+        if ($fallback !== $name && mb_trim(pathinfo($fallback, PATHINFO_FILENAME)) === '') {
+            $fallback = mb_rtrim('file.'.pathinfo($fallback, PATHINFO_EXTENSION), '.');
+        }
 
         return HeaderUtils::makeDisposition($disposition, $name, $fallback);
     }

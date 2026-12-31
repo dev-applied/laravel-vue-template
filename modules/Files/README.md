@@ -106,8 +106,9 @@ outside a request records no uploader.
 `<img src>` and `<a href>` cannot send an `Authorization` header, so a page
 asks for a signed link first. `GET /files/link/{file}/{size}` runs the
 `FileAccess` check and returns a URL that opens that one file at that one size,
-with no sign-in, for 30 minutes. A changed or expired URL is a `403`. The API
-token never goes into a URL.
+with no sign-in, for 30 minutes. A changed or expired URL is a `403`, and a size
+other than `original` or a key of `File::SIZES` is a `404`. The API token never
+goes into a URL.
 
 Set the lifetime with `FILES_LINK_MINUTES` in `.env`, or `link_minutes` in a
 published `config/files.php`. Anything below 1 counts as 1.
@@ -147,14 +148,16 @@ put the API token in a `?token=` parameter that nothing read, so every link was
 a `401`. Replace `<v-img :src="$file.url(id)">` with `<AppFileImage
 :file-id="id">`, and `<a :href="$file.url(id)">` with `<AppFileLink
 :file-id="id">`. `$file.download(id)` used to save the thumbnail and now saves
-the file that was uploaded.
+the file that was uploaded. `AppFileUploadBtn` used to read a `max-size` you
+passed as megabytes and now reads it as bytes, the unit of its default.
 
 ## Sizes
 
 `files.size` counts whole thousands of bytes, so 1 KB is 1,000 bytes everywhere
 this module shows a size, and a file below that reads "Less than 1 KB". Use
 `size_formatted` from the API or `$file.formatFileSize(bytes)`; they give the
-same text. The `max-size` of `AppFileDropzone` is in the same megabytes.
+same text. The `max-size` of `AppFileDropzone` is in the same megabytes. The
+`max-size` of `AppFileUpload` and `AppFileUploadBtn` is in bytes.
 
 ## Frontend
 

@@ -22,8 +22,16 @@ const stub = vi.hoisted(() => async (tag: string, own: string[] = []) => {
   }
 })
 vi.mock("vuetify/components", () => ({VForm: {}}))
+vi.mock("vuetify/components/VBottomSheet", async () => ({VBottomSheet: await stub("div")}))
+vi.mock("vuetify/components/VCard", async () => ({VCard: await stub("div"), VCardTitle: await stub("div"), VCardText: await stub("div")}))
+vi.mock("vuetify/components/VList", async () => ({
+  VList: await stub("ul"),
+  VListItem: await stub("li"),
+  VListItemTitle: await stub("div"),
+  VListItemSubtitle: await stub("div"),
+}))
 vi.mock("vuetify/components/VBtn", async () => ({VBtn: await stub("button")}))
-vi.mock("vuetify/components/VGrid", async () => ({VRow: await stub("div"), VCol: await stub("div")}))
+vi.mock("vuetify/components/VGrid", async () => ({VRow: await stub("div"), VCol: await stub("div"), VSpacer: await stub("div")}))
 vi.mock("vuetify/components/VIcon", async () => ({VIcon: await stub("i")}))
 vi.mock("vuetify/components/VImg", async () => ({VImg: await stub("figure", ["src"])}))
 vi.mock("vuetify/components/VMessages", async () => ({VMessages: await stub("div", ["messages"])}))
@@ -34,9 +42,17 @@ vi.mock("@modules/Files/resources/ts/components/AppLightBoxImage.vue", async () 
 
 import AppFileDropzone from "@modules/Files/resources/ts/components/AppFileDropzone.vue"
 import AppFileUpload from "@modules/Files/resources/ts/components/AppFileUpload.vue"
+import AppFileUploadBtn from "@modules/Files/resources/ts/components/AppFileUploadBtn.vue"
 
 const CANNOT_OPEN = "A file is attached that you cannot open."
 const stored = (id: number, extra = {}) => ({id, name: `file-${id}.pdf`, type: "application/pdf", size: 14, processed: true, ...extra})
+
+/** Answers the browser's file picker, which the fields open by clicking a hidden input. */
+const pickFile = (file: File) =>
+  vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
+    Object.defineProperty(this, "files", {configurable: true, value: [file]})
+    this.dispatchEvent(new Event("change"))
+  })
 
 /** File 9 belongs to somebody else. Every other id is this user's own. */
 beforeEach(() => {
@@ -100,10 +116,7 @@ describe("AppFileUpload", () => {
 
   it("asks nothing about a file it has just uploaded", async () => {
     const wrapper = await field()
-    const pick = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (this: HTMLInputElement) {
-      Object.defineProperty(this, "files", {configurable: true, value: [new File(["bytes"], "new.pdf")]})
-      this.dispatchEvent(new Event("change"))
-    })
+    const pick = pickFile(new File(["bytes"], "new.pdf"))
 
     http.post.mockRejectedValueOnce({status: 500, data: {message: ""}})
     await wrapper.find("button").trigger("click")
@@ -192,5 +205,40 @@ describe("AppFileDropzone", () => {
     http.get.mockRejectedValue({status: 500, data: {message: ""}})
     const wrapper = await dropzone(5, false)
     expect(wrapper.text()).toContain("The attached file could not be loaded.")
+  })
+})
+
+describe.each([
+  ["one file at a time", false],
+  ["several files", true],
+])("AppFileUploadBtn, %s", (_, multiple) => {
+  const choose = async (bytes: number, props = {}) => {
+    const wrapper = mount(AppFileUploadBtn, {props: {multiple, ...props}, global: {stubs: {VBtnPrimary: true}}})
+    const pick = pickFile(new File([new Uint8Array(bytes)], "scan.pdf", {type: "application/pdf"}))
+    await wrapper.find("v-btn-primary-stub").trigger("click")
+    pick.mockRestore()
+    // Read before the upload settles, which takes the row away again.
+    return wrapper
+  }
+
+  it("refuses a file over the default limit, and says what the limit is", async () => {
+    const wrapper = await choose(11_000_000)
+    await flushPromises()
+    expect(upload).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain("scan.pdf")
+    expect(wrapper.text()).toContain("11 MB")
+    expect(wrapper.text()).toContain("File scan.pdf size must be less than 10 MB")
+  })
+
+  it("uploads a file under it", async () => {
+    upload.mockResolvedValue(stored(12))
+    const wrapper = await choose(9_000_000)
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).not.toContain("must be less than")
+  })
+
+  it("counts its own limit in bytes too", async () => {
+    await choose(3_000, {maxSize: 2_000})
+    expect(upload).not.toHaveBeenCalled()
   })
 })

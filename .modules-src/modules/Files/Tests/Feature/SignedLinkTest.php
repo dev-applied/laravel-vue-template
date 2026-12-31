@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File as Disk;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Modules\Files\Models\File;
 
@@ -111,6 +112,39 @@ test('an expired link is refused', function () {
     $this->travel(2)->minutes();
     $this->get($url)->assertForbidden();
 });
+
+test('no link is issued for a size that is not on the list', function (string $size) {
+    // `x%3F` was copied into the link as `x??expires=...`. The browser then sent
+    // a parameter named `?expires`, the signature still matched, and a link with
+    // no `expires` never runs out.
+    $this->actingAs($this->owner, 'sanctum')
+        ->getJson("/api/v1/files/link/{$this->file->id}/{$size}")
+        ->assertNotFound()
+        ->assertJsonMissingPath('url');
+})->with(['x%3F', 'thumbnail%3F', 'x', 'Thumbnail', 'original%0A']);
+
+test('a signed link opens only a size that is on the list', function () {
+    $signed = fn (string $size): string => URL::temporarySignedRoute(
+        'files.signed', now()->addMinutes(30), ['file' => $this->file->id, 'size' => $size], absolute: false,
+    );
+
+    $this->get($signed('x'))->assertNotFound();
+    $this->get($signed('x?'))->assertNotFound();
+    $this->get($signed('thumbnail'))->assertOk();
+
+    // Good signature, no expiry the check can read: what `thumbnail%3F` minted.
+    $this->get($signed('thumbnail?'))->assertForbidden();
+    $this->get(URL::signedRoute('files.signed', ['file' => $this->file->id, 'size' => 'thumbnail'], absolute: false))
+        ->assertForbidden();
+});
+
+test('every size on the list is issued, opens and runs out', function (string $size) {
+    $url = signedLink($this->owner, $this->file, $size);
+    $this->get($url)->assertOk();
+
+    $this->travel(31)->minutes();
+    $this->get($url)->assertForbidden();
+})->with(['original', ...array_keys(File::SIZES)]);
 
 test('a tampered link is refused', function () {
     $url   = signedLink($this->owner, $this->file);
@@ -254,20 +288,63 @@ test('a file name that is not a legal header value is still served', function ()
     $this->actingAs($this->owner, 'sanctum')->get("/api/v1/files/download/{$this->file->id}")->assertOk();
 });
 
-test('on s3 a signed link redirects to a bucket url that fixes the type and disposition', function (string $name, string $type, string $disposition) {
-    // Signing a bucket URL is local arithmetic, so the real driver runs here
-    // with made-up keys and no network.
+/**
+ * Where a signed link to $test->file goes once the file is on S3. Signing a
+ * bucket URL is local arithmetic, so the real driver runs here with made-up
+ * keys and no network.
+ *
+ * @return array{string, array<string, string>}
+ */
+function bucketUrl(): array
+{
     config(['filesystems.disks.s3' => [
         'driver' => 's3', 'key' => 'key', 'secret' => 'secret', 'region' => 'us-east-1', 'bucket' => 'client-files',
     ]]);
     Storage::forgetDisk('s3');
-    storeAs($name, $type);
-    $this->file->update(['disk' => 's3']);
+    test()->file->update(['disk' => 's3']);
 
-    $location = $this->get(signedLink($this->owner, $this->file, 'original'))
+    $location = test()->get(signedLink(test()->owner, test()->file, 'original'))
         ->assertRedirect()
         ->headers->get('Location');
     parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+    return [$location, $query];
+}
+
+/** Written with escapes, so an editor or a diff cannot change what they are. */
+dataset('names with no ascii form', [
+    'chinese, no extension'   => ["\u{5408}\u{540C}", 'file', '%E5%90%88%E5%90%8C'],
+    'emoji, no extension'     => ["\u{1F389}", 'file', '%F0%9F%8E%89'],
+    'chinese with extension'  => ["\u{5408}\u{540C}.pdf", 'file.pdf', '%E5%90%88%E5%90%8C.pdf'],
+    'spaces between the rest' => ["\u{5408} \u{540C}", 'file', '%E5%90%88%20%E5%90%8C'],
+]);
+
+test('a name with no ascii form is served under it, with a plain fallback', function (string $name, string $fallback, string $encoded) {
+    storeAs('a.pdf', 'application/pdf');
+    $this->file->update(['name' => $name]);
+    $header = "attachment; filename={$fallback}; filename*=utf-8''{$encoded}";
+
+    $this->get(signedLink($this->owner, $this->file, 'original'))->assertOk()->assertHeader('Content-Disposition', $header);
+    $this->actingAs($this->owner, 'sanctum')
+        ->get("/api/v1/files/download/{$this->file->id}")
+        ->assertOk()
+        ->assertHeader('Content-Disposition', $header);
+})->with('names with no ascii form');
+
+test('on s3 a name with no ascii form is signed into the bucket url', function (string $name, string $fallback, string $encoded) {
+    storeAs('a.pdf', 'application/pdf');
+    $this->file->update(['name' => $name]);
+
+    expect(bucketUrl()[1]['response-content-disposition'])
+        ->toBe("attachment; filename={$fallback}; filename*=utf-8''{$encoded}");
+})->with('names with no ascii form')->skip(
+    fn () => ! class_exists(League\Flysystem\AwsS3V3\AwsS3V3Adapter::class),
+    'league/flysystem-aws-s3-v3 is required to sign a bucket URL'
+);
+
+test('on s3 a signed link redirects to a bucket url that fixes the type and disposition', function (string $name, string $type, string $disposition) {
+    storeAs($name, $type);
+    [$location, $query] = bucketUrl();
 
     expect($location)->toContain('client-files')->toContain("uploads/kind/{$name}")
         ->and($query)->toHaveKey('X-Amz-Signature')
