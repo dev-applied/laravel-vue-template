@@ -118,7 +118,7 @@ each message under its own input. `problems()` is the same list without paths.
 back as they were loaded. A key re-made from an edited label would put new
 answers in a different column from the old ones.
 
-**A response reads in the words it was answered in.** `labeled()` returns
+**A response reads in the words it was answered in.** `labelled()` returns
 `display` beside `value`: "Small" rather than `s`, taken from the snapshot, so
 renaming a choice later does not change what people said. On the responses page
 a question reworded since shows "Asked as". The table has a column for as many

@@ -303,10 +303,10 @@ test('the schema is snapshotted at submit time', function () {
         'schema' => [['key' => 'full_name', 'label' => 'Legal name for the contract', 'type' => 'text']],
     ])->assertOk();
 
-    $labeled = FormSubmission::first()->labeled();
+    $labelled = FormSubmission::first()->labelled();
 
-    expect($labeled[0]['label'])->toBe('Full name')
-        ->and($labeled[0]['value'])->toBe('Jane');
+    expect($labelled[0]['label'])->toBe('Full name')
+        ->and($labelled[0]['value'])->toBe('Jane');
 });
 
 test('a signed-in submission records who sent it', function () {
@@ -329,7 +329,7 @@ test('an anonymous submission is allowed on a public form', function () {
     expect(FormSubmission::first()->user_id)->toBeNull();
 });
 
-test('submissions come back labeled', function () {
+test('submissions come back labelled', function () {
     $form = Form::factory()->publicForm()->create(['slug' => 'intake']);
 
     $this->postJson('/api/v1/forms/intake/submit', [
