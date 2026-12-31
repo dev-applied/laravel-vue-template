@@ -100,7 +100,7 @@ class FormSubmissionController extends Controller
         $submissions->setCollection(
             $submissions->getCollection()->map(fn (FormSubmission $s) => [
                 'id'        => $s->id,
-                'answers'   => $s->labelled(),
+                'answers'   => $s->labeled(),
                 'user'      => $s->user?->only(['id', 'email']),
                 'createdAt' => $s->created_at?->toIso8601String(),
             ])->collect()

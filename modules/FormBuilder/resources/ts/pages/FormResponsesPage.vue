@@ -263,7 +263,7 @@ export default defineComponent({
   overflow-wrap: anywhere;
 
   /* Three lines, so one long answer does not push the rest of the list off the
-     screen. The whole of it is one click away. */
+     screen. All of it is one click away. */
   &__answer {
     display: -webkit-box;
     overflow: hidden;

@@ -54,7 +54,7 @@ A definition is a list of fields:
 
 Types: `text`, `textarea`, `email`, `number`, `date`, `select`, `multiselect`,
 `radio`, `checkbox`. Every field may also have `help`. `text`, `textarea` and
-`email` draw a `placeholder`. A required `checkbox` has to be ticked. `number`
+`email` draw a `placeholder`. A required `checkbox` has to be checked. `number`
 takes `min`, `max` and `decimals` (0, 1 or 2). Without `decimals` the page takes
 two and the server any number, which is how forms saved before the setting
 existed go on working. The editor gives a new number field 0. A limit may have
@@ -69,7 +69,7 @@ what a seeder writes.
 
 **The schema is snapshotted onto every submission.** Editing a form afterwards
 must not rewrite the meaning of answers already collected. Without the
-snapshot, relabelling "Full name" to "Legal name for the contract" makes
+snapshot, relabeling "Full name" to "Legal name for the contract" makes
 everyone who already answered appear to have answered the new question — the
 worst failure mode a form builder has.
 
@@ -84,7 +84,7 @@ in front of them.
 **A typed number is never changed.** The page does not use the kernel's
 `AppNumberInput`, which drops whatever does not fit: 1.5 went out as 15 where
 only whole numbers are taken. The box keeps what was typed, the error says what
-to do about it, and the form is not sent until it is put right.
+to do about it, and the form is not sent until it is corrected.
 
 **An answer error is an instruction, not a sentence about the question.** The
 question is right above it and can be long. `FieldType::messagesFor()` has the
@@ -118,7 +118,7 @@ each message under its own input. `problems()` is the same list without paths.
 back as they were loaded. A key re-made from an edited label would put new
 answers in a different column from the old ones.
 
-**A response reads in the words it was answered in.** `labelled()` returns
+**A response reads in the words it was answered in.** `labeled()` returns
 `display` beside `value`: "Small" rather than `s`, taken from the snapshot, so
 renaming a choice later does not change what people said. On the responses page
 a question reworded since shows "Asked as". The table has a column for as many

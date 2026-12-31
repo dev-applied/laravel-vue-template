@@ -128,7 +128,7 @@ function move(from: number, to: number) {
 </template>
 
 <style lang="scss" scoped>
-/* The text gives way to the buttons, never the other way round: on a phone the
+/* The text gives way to the buttons, never the other way around: on a phone the
    stored value drops to its own line. */
 .choice-row {
   display: flex;

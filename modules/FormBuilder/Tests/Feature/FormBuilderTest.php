@@ -303,10 +303,10 @@ test('the schema is snapshotted at submit time', function () {
         'schema' => [['key' => 'full_name', 'label' => 'Legal name for the contract', 'type' => 'text']],
     ])->assertOk();
 
-    $labelled = FormSubmission::first()->labelled();
+    $labeled = FormSubmission::first()->labeled();
 
-    expect($labelled[0]['label'])->toBe('Full name')
-        ->and($labelled[0]['value'])->toBe('Jane');
+    expect($labeled[0]['label'])->toBe('Full name')
+        ->and($labeled[0]['value'])->toBe('Jane');
 });
 
 test('a signed-in submission records who sent it', function () {
@@ -329,7 +329,7 @@ test('an anonymous submission is allowed on a public form', function () {
     expect(FormSubmission::first()->user_id)->toBeNull();
 });
 
-test('submissions come back labelled', function () {
+test('submissions come back labeled', function () {
     $form = Form::factory()->publicForm()->create(['slug' => 'intake']);
 
     $this->postJson('/api/v1/forms/intake/submit', [
@@ -564,8 +564,8 @@ test('a pick-several field only accepts its declared choices', function () {
     $this->postJson('/api/v1/forms/days/submit', ['answers' => ['days' => ['mon', 'tue']]])->assertCreated();
 });
 
-test('a required checkbox has to be ticked', function () {
-    // "I agree to the terms", required, was accepted unticked: an unticked box
+test('a required checkbox has to be checked', function () {
+    // "I agree to the terms", required, was accepted unchecked: an unchecked box
     // sends false, and false counts as an answer.
     Form::factory()->publicForm()->create([
         'slug'   => 'consent',
@@ -574,10 +574,10 @@ test('a required checkbox has to be ticked', function () {
 
     $this->postJson('/api/v1/forms/consent/submit', ['answers' => ['agreed' => false]])
         ->assertStatus(422)
-        ->assertJsonPath('errors', ['answers.agreed' => ['Tick this box to continue.']]);
+        ->assertJsonPath('errors', ['answers.agreed' => ['Check this box to continue.']]);
 });
 
-test('an optional checkbox can be left unticked', function () {
+test('an optional checkbox can be left unchecked', function () {
     Form::factory()->publicForm()->create([
         'slug'   => 'news',
         'schema' => [['key' => 'news', 'label' => 'Send me news', 'type' => 'checkbox']],
@@ -614,7 +614,7 @@ test('an answer problem is a short instruction', function (array $field, mixed $
         'dropdown left empty'     => [['type' => 'select', 'options' => $options, ...$needed], null, 'Choose an option.'],
         'radio left empty'        => [['type' => 'radio', 'options' => $options, ...$needed], null, 'Choose an option.'],
         'pick several left empty' => [['type' => 'multiselect', 'options' => $options, ...$needed], [], 'Choose at least one option.'],
-        'box left unticked'       => [['type' => 'checkbox', ...$needed], false, 'Tick this box to continue.'],
+        'box left unchecked'      => [['type' => 'checkbox', ...$needed], false, 'Check this box to continue.'],
 
         'not an email'         => [['type' => 'email'], 'jane', 'Enter an email address, like name@example.com.'],
         'not a date'           => [['type' => 'date'], 'someday', 'Enter a date.'],
@@ -627,7 +627,7 @@ test('an answer problem is a short instruction', function (array $field, mixed $
         'not text'             => [['type' => 'text'], ['a'], 'Enter text.'],
         'not a choice'         => [['type' => 'select', 'options' => $options], 'c', 'Choose from the list.'],
         'not a list'           => [['type' => 'multiselect', 'options' => $options], 'a', 'Choose from the list.'],
-        'not a ticked box'     => [['type' => 'checkbox'], 'maybe', 'Tick the box or leave it empty.'],
+        'not a checked box'    => [['type' => 'checkbox'], 'maybe', 'Check the box or leave it empty.'],
         'half a guest'         => [['type' => 'number', 'min' => 2, 'decimals' => 0], 1.5, 'Whole numbers only.'],
         'half a guest as text' => [['type' => 'number', 'decimals' => 0], '1.5', 'Whole numbers only.'],
     ];
@@ -658,7 +658,7 @@ test('responses read back in words, from the questions as they were asked', func
         'size' => 's', 'days' => ['mon', 'tue'], 'agree' => false, 'start' => '2027-01-15', 'age' => 0,
     ]])->assertCreated();
 
-    // The choice is renamed afterwards. This answer was "Small" when given.
+    // The choice is renamed afterward. This answer was "Small" when given.
     $form->update(['schema' => [
         ['key' => 'size', 'label' => 'Size', 'type' => 'select', 'options' => [['value' => 's', 'label' => 'Tiny']]],
     ]]);

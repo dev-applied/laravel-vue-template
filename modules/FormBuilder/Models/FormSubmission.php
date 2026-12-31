@@ -42,7 +42,7 @@ class FormSubmission extends Model
      *
      * @return list<array{key: string, label: string, type: string, value: mixed, display: ?string}>
      */
-    public function labelled(): array
+    public function labeled(): array
     {
         $out = [];
 

@@ -57,8 +57,8 @@ class FieldType
 
         // One instruction at a time: "abc" is not also a number under 12.
         //
-        // An unticked box sends false, and `required` counts false as an answer,
-        // so "I agree to the terms" was accepted unticked.
+        // An unchecked box sends false, and `required` counts false as an answer,
+        // so "I agree to the terms" was accepted unchecked.
         $rules = ['bail', match (true) {
             $required && $type === self::CHECKBOX => 'accepted',
             $required                             => 'required',
@@ -128,14 +128,14 @@ class FieldType
         };
 
         return [
-            'accepted' => 'Tick this box to continue.',
+            'accepted' => 'Check this box to continue.',
             'required' => match ($type) {
                 self::SELECT, self::RADIO => 'Choose an option.',
                 self::MULTISELECT         => 'Choose at least one option.',
                 default                   => 'This question is required.',
             },
             'array'   => 'Choose from the list.',
-            'boolean' => 'Tick the box or leave it empty.',
+            'boolean' => 'Check the box or leave it empty.',
             'date'    => 'Enter a date.',
             'decimal' => match ($field['decimals'] ?? null) {
                 0       => 'Whole numbers only.',

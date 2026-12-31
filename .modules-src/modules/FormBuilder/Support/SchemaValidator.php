@@ -231,7 +231,7 @@ class SchemaValidator
             }
 
             // Two choices storing the same value cannot be told apart
-            // afterwards: picking the second reads back as the first.
+            // afterward: picking the second reads back as the first.
             if (in_array((string) $value, $values, true)) {
                 $errors[".{$index}.value"][] = "Choice {$choice} of field {$position} stores the same value as another choice.";
             }
@@ -263,7 +263,7 @@ class SchemaValidator
                 $errors[$bound][] = "The {$name} of field {$position} must be a number.";
             } elseif (is_int($decimals) && round((float) $limit, $decimals) !== (float) $limit) {
                 // The question itself refuses such a number, and names this
-                // limit to the person filling it in.
+                // limit to the person filling it out.
                 $errors[$bound][] = "The {$name} of field {$position} ".match ($decimals) {
                     0       => 'must be a whole number.',
                     1       => 'can have 1 decimal place at most.',

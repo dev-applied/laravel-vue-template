@@ -198,7 +198,7 @@ watch(() => props.errors, (errors) => {
         >
           <AppTextField
             v-model="field.help"
-            hint="Small print under the field"
+            hint="Small text under the field"
             label="Help text"
             :rules="[]"
           />
@@ -240,7 +240,7 @@ watch(() => props.errors, (errors) => {
           color="primary"
           density="compact"
           hide-details
-          :label="field.type === 'checkbox' ? 'Has to be ticked' : 'Required'"
+          :label="field.type === 'checkbox' ? 'Has to be checked' : 'Required'"
         />
         <v-spacer />
         <v-btn
