@@ -14,6 +14,9 @@ export const ROUTES = {
 // Filling a form in is deliberately outside the auth pipeline: a public form
 // has to work for someone with no account. The endpoint still refuses a
 // non-public form to a signed-out visitor.
+//
+// No ForceTypes here: a slug is text even when it looks like a number, and
+// "007" turned into 7 asks for another form.
 RouteDesigner.group('', function () {
   RouteDesigner.route(
     "/forms/:slug",
@@ -22,7 +25,6 @@ RouteDesigner.group('', function () {
   ).title("Complete form")
 })
   .layout("Empty")
-  .middleware([ForceTypes])
   .props()
 
 RouteDesigner.group('', function () {
