@@ -12,7 +12,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Imagine\Image\Box;
 use Imagine\Image\Point;
@@ -188,10 +187,19 @@ class File extends Model
         return Attribute::get(fn ($value): string => Storage::disk($this->disk)->url(mb_ltrim((string) $value, '/')));
     }
 
-    /** `size` counts kilobytes and Number::fileSize() takes bytes. */
+    /**
+     * `size` counts whole thousands of bytes, so 1 KB is 1,000 bytes here too.
+     * Number::fileSize() divides by 1,024. formatFileSize() in file.ts is the
+     * same rule for the browser.
+     */
     protected function sizeFormatted(): Attribute
     {
-        return Attribute::get(fn (): string => Number::fileSize($this->size * 1000, 1, 2));
+        return Attribute::get(fn (): string => match (true) {
+            $this->size < 1         => 'Less than 1 KB',
+            $this->size < 1000      => $this->size.' KB',
+            $this->size < 1_000_000 => (round($this->size / 10) / 100).' MB',
+            default                 => (round($this->size / 10_000) / 100).' GB',
+        });
     }
 
     private static function normalizeToUploadedFile(UploadedFile|string $file): UploadedFile

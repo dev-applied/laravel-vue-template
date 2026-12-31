@@ -7,6 +7,7 @@ namespace Modules\Files\Http\Controllers;
 use App\Exceptions\AppException;
 use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -120,7 +121,10 @@ class PresignedUploadController extends Controller
         // Same bare route-model bind the FileController methods had: without
         // this, any authenticated caller could trigger variant generation —
         // real image processing — against any file id in the system.
-        abort_unless($access->canView($file, $request->user()), 404);
+        // The exception a missing row throws, so a refusal reads the same.
+        if (! $access->canView($file, $request->user())) {
+            throw (new ModelNotFoundException)->setModel(File::class, [$file->getKey()]);
+        }
 
         $disk = Storage::disk($file->disk);
         $path = $file->responsive_paths['original'] ?? $file->path;

@@ -40,19 +40,29 @@ test('a stranger cannot download somebody else\'s file', function () {
         ->assertNotFound();
 });
 
-test('a refusal is a 404, so ids cannot be enumerated', function () {
+test('a refusal reads exactly like a missing file, so ids cannot be enumerated', function (string $method, string $route) {
     // 403 would answer "this id exists" for every id a caller cares to try,
-    // which IS the attack — the ids are sequential.
-    $owner    = User::factory()->create();
-    $stranger = User::factory()->create();
-    $file     = uploadAs($owner);
+    // which IS the attack: the ids are sequential. So would a 404 whose body
+    // differs, which is what abort(404) sent: an empty message for a refusal
+    // and "That record could not be found." for a missing row.
+    $file = uploadAs(User::factory()->create());
+    $this->actingAs(User::factory()->create(), 'sanctum');
 
-    $exists  = $this->actingAs($stranger, 'sanctum')->getJson("/api/v1/files/meta/{$file->id}");
-    $missing = $this->actingAs($stranger, 'sanctum')->getJson('/api/v1/files/meta/999999');
+    $refused = $this->json($method, '/api/v1/files/'.sprintf($route, $file->id));
+    $missing = $this->json($method, '/api/v1/files/'.sprintf($route, 999999));
 
-    expect($exists->status())->toBe($missing->status())
-        ->and($exists->status())->toBe(404);
-});
+    $refused->assertNotFound();
+    $missing->assertNotFound();
+    expect($refused->json())->toBe($missing->json())
+        ->and($refused->json('message'))->not->toBeEmpty();
+})->with([
+    'meta'     => ['GET', 'meta/%d'],
+    'link'     => ['GET', 'link/%d/thumbnail'],
+    'view'     => ['GET', 'view/%d'],
+    'download' => ['GET', 'download/%d'],
+    'file'     => ['GET', '%d/thumbnail'],
+    'delete'   => ['DELETE', '%d'],
+]);
 
 test('a stranger cannot delete somebody else\'s file', function () {
     $owner    = User::factory()->create();

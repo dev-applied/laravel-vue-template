@@ -65,14 +65,21 @@ test('an image upload generates every configured size variant', function () {
     'imagine/imagine and ext-imagick are required to generate variants'
 );
 
-test('a file size is described in the right unit', function () {
-    // `size` counts kilobytes and was formatted as bytes, so a 2 MB contract
-    // read "2.05 KB".
-    $this->actingAs($this->user)
-        ->postJson('/api/v1/files', ['file' => UploadedFile::fake()->create('contract.pdf', 2048, 'application/pdf')])
-        ->assertOk()
-        ->assertJsonPath('file.size_formatted', '2 MB');
-});
+test('a file size reads the same as in the browser', function (int $kilobytes, string $expected) {
+    // `size` counts thousands of bytes and was described in units of 1,024, so
+    // a 14,325-byte PDF read "13.67 KB". formatFileSize() in file.ts has the
+    // same cases in file-size.spec.ts.
+    expect((new File(['size' => $kilobytes]))->size_formatted)->toBe($expected);
+})->with([
+    [0, 'Less than 1 KB'],
+    [1, '1 KB'],
+    [14, '14 KB'],
+    [999, '999 KB'],
+    [1000, '1 MB'],
+    [2048, '2.05 MB'],
+    [2675, '2.68 MB'],
+    [1_500_000, '1.5 GB'],
+]);
 
 test('uploads are rejected over the size limit', function () {
     $this->actingAs($this->user)
@@ -103,12 +110,9 @@ test('the view route is not shadowed by the greedy size route', function () {
     $file = File::factory()->create(['created_by_id' => $this->user->id]);
     Storage::disk($file->disk)->put($file->path, 'contents');
 
-    $response = $this->actingAs($this->user)->get("/api/v1/files/view/{$file->id}");
-
-    // Either a stream (200) or a redirect to a temporary URL (302) is correct
-    // depending on the disk. Only a 404 would mean the greedy route swallowed
-    // it and model binding failed on file="view".
-    expect($response->status())->not->toBe(404);
+    // A 404 would mean the greedy route swallowed it and model binding failed
+    // on file="view".
+    $this->actingAs($this->user)->get("/api/v1/files/view/{$file->id}")->assertOk();
 });
 
 test('deleting a file removes it and every variant from storage', function () {

@@ -6,23 +6,32 @@ namespace Modules\Files\Http\Controllers;
 
 use App\Exceptions\AppException;
 use App\Http\Controllers\Controller;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Modules\Files\Http\Requests\StoreFileRequest;
 use Modules\Files\Http\Resources\FileResource;
 use Modules\Files\Models\File;
 use Modules\Files\Support\FileAccess;
 use Modules\Files\Support\FileScanner;
 use Modules\Files\Support\StorageQuota;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FileController extends Controller
 {
+    /**
+     * The types a browser may open. Anything else is saved instead, because an
+     * uploaded page or SVG can carry a script that would run as this app.
+     */
+    private const OPENS_IN_BROWSER = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
     public function __construct(
         private readonly FileAccess $access,
         private readonly FileScanner $scanner,
@@ -52,7 +61,8 @@ class FileController extends Controller
     {
         $this->assertCanView($request, $file);
 
-        $minutes = (int) config('files.link_minutes', 30);
+        // At least one: zero or less would issue a link that has already run out.
+        $minutes = max(1, (int) config('files.link_minutes', 30));
 
         // Signed without the host, then made absolute: a proxy that changes the
         // host or scheme on the way in would otherwise break every signature.
@@ -78,19 +88,19 @@ class FileController extends Controller
      * so a bound model answered 404 for a missing id and 403 for a real one,
      * which let anybody count the files.
      */
-    public function signed(string $file, string $size): BinaryFileResponse|RedirectResponse|StreamedResponse
+    public function signed(string $file, string $size): RedirectResponse|StreamedResponse
     {
         return $this->send(File::query()->findOrFail($file), $size);
     }
 
-    public function url(Request $request, File $file, string $size = 'original'): BinaryFileResponse|RedirectResponse|StreamedResponse
+    public function url(Request $request, File $file, string $size = 'original'): RedirectResponse|StreamedResponse
     {
         $this->assertCanView($request, $file);
 
         return $this->send($file, $size);
     }
 
-    public function view(Request $request, File $file): BinaryFileResponse|RedirectResponse|StreamedResponse
+    public function view(Request $request, File $file): RedirectResponse|StreamedResponse
     {
         return $this->url($request, $file);
     }
@@ -104,7 +114,7 @@ class FileController extends Controller
     {
         $this->assertCanView($request, $file);
 
-        return Storage::disk($file->disk)->download($file->pathForSize($size), $file->name);
+        return $this->stream($file, $size, 'attachment');
     }
 
     public function store(StoreFileRequest $request): JsonResponse
@@ -133,7 +143,9 @@ class FileController extends Controller
     {
         // Deleting also unlinks the bytes (File::deleting), so this is the
         // destructive half and gets its own decision rather than reusing view.
-        abort_unless($this->access->canDelete($file, $request->user()), 404);
+        if (! $this->access->canDelete($file, $request->user())) {
+            throw $this->notFound($file);
+        }
 
         $file->delete();
 
@@ -149,19 +161,54 @@ class FileController extends Controller
      */
     protected function assertCanView(Request $request, File $file): void
     {
-        abort_unless($this->access->canView($file, $request->user()), 404);
+        if (! $this->access->canView($file, $request->user())) {
+            throw $this->notFound($file);
+        }
     }
 
-    /** Redirect to a temporary URL when the disk supports one, else stream the bytes. */
-    private function send(File $file, string $size): BinaryFileResponse|RedirectResponse|StreamedResponse
+    /** What route-model binding throws for a missing row, so the two read alike. */
+    private function notFound(File $file): ModelNotFoundException
     {
-        $disk = Storage::disk($file->disk);
-        $path = $file->pathForSize($size);
+        return (new ModelNotFoundException)->setModel(File::class, [$file->getKey()]);
+    }
 
-        if ($disk->providesTemporaryUrls()) {
-            return response()->redirectTo($disk->temporaryUrl($path, now()->addMinutes(5)));
+    /**
+     * Redirect to the bucket on S3, else stream the bytes.
+     *
+     * S3 and no other disk that can sign a URL: S3 puts the type and
+     * disposition into the signature, and the others ignore both.
+     */
+    private function send(File $file, string $size): RedirectResponse|StreamedResponse
+    {
+        $disk        = Storage::disk($file->disk);
+        $disposition = in_array($file->type, self::OPENS_IN_BROWSER, true) ? 'inline' : 'attachment';
+
+        if ($disk instanceof AwsS3V3Adapter) {
+            return response()->redirectTo($disk->temporaryUrl($file->pathForSize($size), now()->addMinutes(5), [
+                'ResponseContentType'        => $file->type,
+                'ResponseContentDisposition' => $this->dispositionHeader($file, $disposition),
+            ]));
         }
 
-        return $disk->download($path, $file->name);
+        return $this->stream($file, $size, $disposition);
+    }
+
+    private function stream(File $file, string $size, string $disposition): StreamedResponse
+    {
+        return Storage::disk($file->disk)->response($file->pathForSize($size), headers: [
+            // The type the disposition was decided on, not one the disk guesses.
+            'Content-Type'           => $file->type,
+            'Content-Disposition'    => $this->dispositionHeader($file, $disposition),
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function dispositionHeader(File $file, string $disposition): string
+    {
+        // The header takes no slash in either name, and no % in the ASCII one.
+        $name     = str_replace(['/', '\\'], '-', $file->name);
+        $fallback = str_replace(['/', '\\', '%'], '-', Str::ascii($name));
+
+        return HeaderUtils::makeDisposition($disposition, $name, $fallback);
     }
 }

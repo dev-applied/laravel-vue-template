@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File as Disk;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Files\Models\File;
@@ -87,6 +90,18 @@ test('a link lasts thirty minutes unless the project changes files.link_minutes'
     expect((int) $query['expires'])->toBe(now()->addMinute()->getTimestamp());
 });
 
+test('a lifetime below one minute is raised to one', function (int $minutes) {
+    // Zero or less issued a link that had already run out.
+    config(['files.link_minutes' => $minutes]);
+
+    $response = $this->actingAs($this->owner, 'sanctum')
+        ->getJson("/api/v1/files/link/{$this->file->id}/thumbnail")
+        ->assertOk()
+        ->assertJsonPath('expires_in', 60);
+
+    $this->get($response->json('url'))->assertOk();
+})->with([0, -5]);
+
 test('an expired link is refused', function () {
     $url = signedLink($this->owner, $this->file);
 
@@ -163,27 +178,123 @@ test('an api token in the query string opens nothing', function () {
     $this->getJson("/api/v1/files/signed/{$id}/thumbnail{$query}")->assertForbidden();
 });
 
-test('on s3 a signed link redirects to a temporary bucket url', function () {
+/** Make $test->file one kind of file, stored on the local disk. */
+function storeAs(string $name, string $type, string $contents = 'some bytes'): void
+{
+    $path = "uploads/kind/{$name}";
+    Storage::disk('local')->put($path, $contents);
+    test()->file->update(['name' => $name, 'type' => $type, 'path' => $path, 'responsive_paths' => ['original' => $path]]);
+}
+
+dataset('kinds of file', [
+    'jpeg' => ['a.jpg', 'image/jpeg', 'inline'],
+    'png'  => ['a.png', 'image/png', 'inline'],
+    'gif'  => ['a.gif', 'image/gif', 'inline'],
+    'webp' => ['a.webp', 'image/webp', 'inline'],
+    // Both can carry a script, which would run as this app.
+    'svg'  => ['a.svg', 'image/svg+xml', 'attachment'],
+    'html' => ['a.html', 'text/html', 'attachment'],
+    'pdf'  => ['a.pdf', 'application/pdf', 'attachment'],
+    'text' => ['a.txt', 'text/plain', 'attachment'],
+]);
+
+test('a picture opens in the browser and anything else is saved', function (string $name, string $type, string $disposition) {
+    storeAs($name, $type);
+
+    $signed = $this->get(signedLink($this->owner, $this->file, 'original'));
+    $this->actingAs($this->owner, 'sanctum');
+    $view = $this->get("/api/v1/files/view/{$this->file->id}");
+    $file = $this->get("/api/v1/files/{$this->file->id}/original");
+
+    foreach ([$signed, $view, $file] as $response) {
+        $response->assertOk()
+            ->assertHeader('Content-Disposition', "{$disposition}; filename={$name}")
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        expect($response->headers->get('Content-Type'))->toStartWith($type);
+    }
+
+    // Asked for as a download, a picture is saved too.
+    $this->get("/api/v1/files/download/{$this->file->id}/original")
+        ->assertHeader('Content-Disposition', "attachment; filename={$name}")
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+})->with('kinds of file');
+
+test('a page uploaded under a picture type is never sent as a page', function () {
+    // The type of a presigned upload is whatever the uploader said it was.
+    storeAs('a.html', 'image/png', '<!doctype html><script>alert(1)</script>');
+
+    $this->get(signedLink($this->owner, $this->file, 'original'))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'image/png')
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+});
+
+test('a disk whose temporary urls cannot carry the headers is not redirected to', function () {
+    // Only S3 signs a type and disposition into its URL. A local disk with
+    // `serve` on ignores both and would open an uploaded page in the browser.
+    Storage::fake('local');
+    expect(Storage::disk('local')->providesTemporaryUrls())->toBeTrue();
+    storeAs('a.html', 'text/html');
+
+    $this->get(signedLink($this->owner, $this->file, 'original'))
+        ->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename=a.html');
+});
+
+test('a file name that is not a legal header value is still served', function () {
+    storeAs('a.pdf', 'application/pdf');
+    // Str::ascii() turns the fraction into "1/2", and a slash is refused.
+    $this->file->update(['name' => 'plans/ré½su%mé.pdf']);
+
+    $signed = $this->get(signedLink($this->owner, $this->file, 'original'))->assertOk();
+    expect($signed->headers->get('Content-Disposition'))
+        ->toStartWith('attachment; filename=')
+        ->toContain("filename*=utf-8''plans-r%C3%A9%C2%BDsu%25m%C3%A9.pdf");
+
+    $this->actingAs($this->owner, 'sanctum')->get("/api/v1/files/download/{$this->file->id}")->assertOk();
+});
+
+test('on s3 a signed link redirects to a bucket url that fixes the type and disposition', function (string $name, string $type, string $disposition) {
     // Signing a bucket URL is local arithmetic, so the real driver runs here
     // with made-up keys and no network.
     config(['filesystems.disks.s3' => [
         'driver' => 's3', 'key' => 'key', 'secret' => 'secret', 'region' => 'us-east-1', 'bucket' => 'client-files',
     ]]);
     Storage::forgetDisk('s3');
+    storeAs($name, $type);
     $this->file->update(['disk' => 's3']);
 
-    $location = $this->get(signedLink($this->owner, $this->file))
+    $location = $this->get(signedLink($this->owner, $this->file, 'original'))
         ->assertRedirect()
         ->headers->get('Location');
+    parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
 
-    expect($location)->toContain('client-files')
-        ->toContain('photo_thumbnail.jpg')
-        ->toContain('X-Amz-Signature=');
-})->skip(
+    expect($location)->toContain('client-files')->toContain("uploads/kind/{$name}")
+        ->and($query)->toHaveKey('X-Amz-Signature')
+        // Signed, so the uploader's own Content-Type on the object is ignored.
+        ->and($query['response-content-type'] ?? null)->toBe($type)
+        ->and($query['response-content-disposition'] ?? null)->toBe("{$disposition}; filename={$name}");
+})->with('kinds of file')->skip(
     // module:add installs the S3 driver only for the s3-presigned variant.
     fn () => ! class_exists(League\Flysystem\AwsS3V3\AwsS3V3Adapter::class),
     'league/flysystem-aws-s3-v3 is required to sign a bucket URL'
 );
+
+test('an office behind one address cannot run out of pictures', function () {
+    // The signed route has no user, so the api limit counted everybody at one
+    // address together.
+    RateLimiter::for('api', fn (Request $request) => Limit::perMinute(3)->by($request->ip()));
+    $url = signedLink($this->owner, $this->file);
+
+    foreach (range(1, 6) as $_) {
+        $this->get($url)->assertOk();
+    }
+
+    // The limit itself is on: every other file route still counts.
+    $this->actingAs($this->owner, 'sanctum');
+    $statuses = array_map(fn () => $this->getJson("/api/v1/files/meta/{$this->file->id}")->status(), range(1, 4));
+    expect($statuses)->toContain(200)->toContain(429);
+});
 
 test('a download is sent by the app itself, even from a disk with temporary urls', function () {
     // downloadFile() reads this response with an XHR. Redirected to a bucket,

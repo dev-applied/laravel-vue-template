@@ -147,9 +147,13 @@ test('a stranger cannot trigger processing on somebody else\'s file', function (
     $stranger = User::factory()->create();
     $file     = File::factory()->create(['created_by_id' => $this->user->id]);
 
-    $this->actingAs($stranger)
-        ->putJson("/api/v1/files/process/{$file->id}")
-        ->assertNotFound();
+    $refused = $this->actingAs($stranger)->putJson("/api/v1/files/process/{$file->id}");
+    $missing = $this->actingAs($stranger)->putJson('/api/v1/files/process/999999');
+
+    // The same answer in full, or the difference counts the files.
+    $refused->assertNotFound();
+    $missing->assertNotFound();
+    expect($refused->json())->toBe($missing->json());
 });
 
 test('the caller cannot choose where in the bucket their signed url writes', function () {

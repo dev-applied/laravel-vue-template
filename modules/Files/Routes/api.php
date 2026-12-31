@@ -13,8 +13,13 @@ use Modules\Files\Http\Controllers\FileController;
 // No auth:sanctum: an <img src> or <a href> cannot send the header. The
 // signature is the credential, and only /files/link hands one out. Relative,
 // to match how FileController::link() signs.
+//
+// Outside the api rate limit, which counts by IP address when there is no user:
+// everybody in one office shared the 1,000 a minute, and past it their pictures
+// broke. /files/link still counts, per user, and no other link opens anything.
 Route::get('/files/signed/{file}/{size}', [FileController::class, 'signed'])
     ->middleware('signed:relative')
+    ->withoutMiddleware('throttle:api')
     ->name('files.signed');
 
 Route::middleware('auth:sanctum')->group(function () {
