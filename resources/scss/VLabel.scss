@@ -16,4 +16,17 @@
   .v-input__details .v-messages {
     opacity: calc(var(--v-medium-emphasis-opacity) / var(--v-high-emphasis-opacity));
   }
+
+  // Placeholder text (the "mm/dd/yyyy" in a date field, a form's example
+  // answer, a field labeled only by its placeholder) faded to the disabled
+  // opacity: 2.0:1 on a filled field. It carries information, so it gets the
+  // same 60% as the labels. It sits inside .v-field__input, which has its own
+  // 87% opacity on top of the 87% text color, so its own opacity is
+  // medium / (high * high). A typed value stays at 76%, so the two still
+  // look different (10.2:1 against 5.6:1).
+  .v-field__input input::placeholder,
+  input.v-field__input::placeholder,
+  textarea.v-field__input::placeholder {
+    opacity: calc(var(--v-medium-emphasis-opacity) / (var(--v-high-emphasis-opacity) * var(--v-high-emphasis-opacity)));
+  }
 }
