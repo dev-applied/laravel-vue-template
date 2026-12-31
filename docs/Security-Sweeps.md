@@ -24,8 +24,8 @@ Unhead moved because 2.1.18 and later pull in a vulnerable parse5, while 2.1.17 
 
 `package.json` has two `overrides` entries. Both cover build or test tooling that never ships to users.
 
-- **`@sentry/bundler-plugins` uses `glob ^15.0.5`.** It clears GHSA-ph72-6qx5-m2gq, published while this sweep was running. The newest @sentry/vite-plugin (11.30.0) only allows glob 14, and every glob 14 is affected. Delete the entry when a release allows glob 15.0.5 or later.
-- **`js-beautify ^2.1.0`**, which `@vue/test-utils` uses. It clears the same advisory plus GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Version 2.1.0 asks for Node 22.22.2, so on an older Node 22 npm picks the vulnerable 2.0.3 unless told otherwise. Delete the entry when Docker and the deploy workflows run Node 22.22.2 or later.
+- **`@sentry/bundler-plugins` uses `glob ^15.0.5`.** It clears GHSA-ph72-6qx5-m2gq, published while this sweep was running. The newest @sentry/vite-plugin (11.30.0) only allows glob 14, and every glob 14 is affected. The advisory needs glob's `includeChildMatches` option, which the plugin does not use. Delete the entry once @sentry/vite-plugin allows glob 15 or later.
+- **`js-beautify ^2.1.0`**, which `@vue/test-utils` uses. It clears the same advisory plus GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Version 2.1.0 asks for Node 22.22.2 and our containers and deploys run 22.16.0, where npm warns, installs it, and the tests pass. Delete the entry once `@vue/test-utils` requires js-beautify 2.1 or later on its own.
 
 ### In-range updates that needed a code change
 
