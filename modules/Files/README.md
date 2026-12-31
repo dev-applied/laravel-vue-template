@@ -154,8 +154,7 @@ the file that was uploaded.
 `files.size` counts whole thousands of bytes, so 1 KB is 1,000 bytes everywhere
 this module shows a size, and a file below that reads "Less than 1 KB". Use
 `size_formatted` from the API or `$file.formatFileSize(bytes)`; they give the
-same text. The `max-size` of `AppFileDropzone` and `AppFileUploadBtn` is in the
-same megabytes.
+same text. The `max-size` of `AppFileDropzone` is in the same megabytes.
 
 ## Frontend
 
