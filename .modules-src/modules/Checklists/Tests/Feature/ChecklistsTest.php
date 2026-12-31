@@ -13,8 +13,9 @@ beforeEach(function () {
     $this->user = User::factory()->create();
 
     // Registered against User — the only model the kernel contract guarantees
-    // a module can rely on.
-    app(ChecklistSubjects::class)->register('user', User::class);
+    // a module can rely on. Open to everyone: who may read and answer has its
+    // own file, ChecklistPermissionsTest.
+    app(ChecklistSubjects::class)->register('user', User::class, read: null, write: null);
 
     $this->template = ChecklistTemplate::query()->create(['name' => 'Pre-delivery inspection']);
     $this->template->items()->createMany([
@@ -188,7 +189,7 @@ test('an archived template cannot be started', function () {
         ->assertStatus(422);
 });
 
-test('editing templates is gated but filling one in is not', function () {
+test('editing templates has its own gate', function () {
     // Who may change what gets inspected is a different question from who
     // carries out the inspection.
     $this->actingAs($this->user)

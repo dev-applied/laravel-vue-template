@@ -301,6 +301,12 @@ class AppServiceProvider extends ServiceProvider
      * subject type off the wire, so without one it is an arbitrary-model-lookup
      * endpoint. The KEY travels, never the class name.
      *
+     * ItemPolicy decides who may use the checklists on an item: `view` to read
+     * them and `update` to start, answer and complete them. Name other abilities
+     * with `read:` and `write:`, or pass null to skip that check and let every
+     * signed-in user through, for example `write: null` where people inspect
+     * items they cannot edit.
+     *
      * The template is seeded rather than declared, because templates are data a
      * project edits. Seeding one means a fresh install has something in the
      * picker instead of an empty selector with nothing saying why — the same

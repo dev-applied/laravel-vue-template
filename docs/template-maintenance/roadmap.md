@@ -18,7 +18,7 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 - [x] **Older walk problems and a module audit.** Plain wording, lock states, dates, Owner typing, unsaved-edit guard, controls that cannot work hidden: 2026-12-29
 - [~] **Template module copies match the modules repo.** `.modules-src` and installed copies refreshed; the drift kept modules CI red. `chore/refresh-module-copies`
 - [~] **File images and links use server-signed URLs.** Nothing read the `?token=` file links carried, so every thumbnail and preview failed. A page now asks for a 30 minute signed link and replaces it before it runs out. `fix/files-signed-urls`
-- [ ] **Checklist rules and photos.** Server enforces who may answer; a photo saves on upload; answers fit a phone.
+- [~] **Checklist rules and photos.** A record's own policy decides who reads and answers its checklists, and who opens their photos; a photo saves on upload; answers fit a phone. `fix/checklist-rules-photos`
 - [ ] **Import wizard steps.** Next needs a file; one row of Previous/Next.
 - [ ] **A screen to create and edit forms.** FormBuilder has the API and no UI.
 - [ ] **Smaller problems from the walks (one follow-up PR, after the features).** Eight list screens cut off or scrolling sideways on a phone; Stop impersonating while offline; the banner forgetting the real user after a reload; abandoned wizard uploads in import history; import delete buttons all named "Delete import"; side menu screen-reader names; no message after deleting an item; no undo for Onboarding "Mark done"; lowercase "items" and "completed" in Imports and Exports; dashes in three Onboarding strings; the item edit page not reloading on a new URL; an editable form for a missing item.

@@ -66,7 +66,8 @@ class ChecklistTemplateController extends Controller
     }
 
     /**
-     * Editing templates is gated; filling one in is not.
+     * Editing templates has its own gate, apart from the abilities that govern
+     * filling one in (see ChecklistSubjects).
      *
      * Falls CLOSED. Whoever may change what gets inspected is a different
      * question from who carries out the inspection, and answering it with "any

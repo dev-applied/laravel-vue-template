@@ -45,10 +45,9 @@ export default defineComponent({
   props: {
     subjectType: {type: String, required: true},
     subjectId: {type: [Number, String] as PropType<number | string>, required: true},
-    // The host page sets this when the user may not change the record (the
-    // item page does for someone else's item). The panel then lists checklists
-    // without Start, Complete, evidence or answer controls. The server does not
-    // check this itself; see the module README.
+    // Lists the checklists without any controls, even for somebody who may
+    // answer them. The panel already does this by itself for a user the server
+    // would refuse (`canWrite`), so a host page rarely needs it.
     readonly: {type: Boolean, default: false},
   },
   data() {
@@ -59,9 +58,15 @@ export default defineComponent({
       },
       checklists: [] as Checklist[],
       templates: [] as {id: number, name: string}[],
-      outstanding: [] as string[],
+      // What is still missing, by checklist id. One list for the whole panel
+      // showed one checklist's gaps under every other one, finished or not.
+      outstanding: {} as Record<number, string[]>,
       selectedTemplate: null as number | null,
       loading: false,
+      failed: false,
+      // From the server. False until it answers, so nobody is offered a control
+      // that turns out to be refused.
+      canWrite: false,
       busy: null as number | null,
       evidence: evidenceGlob[evidencePath]
         ? markRaw(defineAsyncComponent(evidenceGlob[evidencePath] as never))
@@ -73,10 +78,24 @@ export default defineComponent({
       ],
     }
   },
+  computed: {
+    writable(): boolean {
+      return this.canWrite && !this.readonly
+    },
+  },
+  watch: {
+    // Only somebody who can start a checklist needs the list of templates.
+    writable(writable: boolean) {
+      if (writable) this.loadTemplates()
+    },
+  },
   async created() {
-    await Promise.all([this.load(), this.loadTemplates()])
+    await this.load()
   },
   methods: {
+    editable(checklist: Checklist): boolean {
+      return this.writable && checklist.status !== "complete"
+    },
     answerTitle(status: string | null): string {
       return this.answers.find(a => a.value === status)?.title ?? "Not answered"
     },
@@ -89,10 +108,12 @@ export default defineComponent({
         params: {subject_type: this.subjectType, subject_id: this.subjectId},
       }).catch(e => e)
       this.loading = false
+      this.failed = this.$error(response.status, response.data?.message)
 
-      if (this.$error(response.status, response.data?.message)) return
+      if (this.failed) return
 
       this.checklists = response.data.data
+      this.canWrite = response.data.canWrite
     },
     async loadTemplates() {
       const response = await this.$http.get("/checklist-templates").catch(e => e)
@@ -115,17 +136,33 @@ export default defineComponent({
       await this.load()
     },
     async answer(checklist: Checklist, item: Response, status: string) {
+      await this.save(checklist, item, {status})
+    },
+    // Called as soon as an upload finishes, so the photo is not lost when the
+    // user leaves without answering.
+    async savePhoto(checklist: Checklist, item: Response, fileId: number | null) {
+      const saved = item.file_id
+      item.file_id = fileId
+
+      // The uploader shows the new photo already. Not saved, so put back what is.
+      if (!await this.save(checklist, item, {file_id: fileId})) item.file_id = saved
+    },
+    // Sends only what changed. Sending the whole line back would let an answer
+    // overwrite a photo saved a moment earlier, and the other way round.
+    async save(checklist: Checklist, item: Response, changes: Partial<Response>): Promise<boolean> {
       this.busy = item.id
       const response = await this.$http
-        .patch(`/checklists/${checklist.id}/responses/${item.id}`, {
-          status, note: item.note, file_id: item.file_id,
-        }).catch(e => e)
+        .patch(`/checklists/${checklist.id}/responses/${item.id}`, changes)
+        .catch(e => e)
       this.busy = null
 
-      if (this.$error(response.status, response.data?.message)) return
+      if (this.$error(response.status, response.data?.message)) return false
 
-      Object.assign(checklist, response.data.data)
-      this.outstanding = response.data.outstanding ?? []
+      // This line only: a save on another line may still be on its way.
+      Object.assign(item, response.data.data.responses.find((r: Response) => r.id === item.id))
+      this.outstanding[checklist.id] = response.data.outstanding ?? []
+
+      return true
     },
     async complete(checklist: Checklist) {
       const response = await this.$http.post(`/checklists/${checklist.id}/complete`).catch(e => e)
@@ -134,13 +171,13 @@ export default defineComponent({
       // the user what is left, which is the whole point of listing every reason
       // rather than the first.
       if (response.status === 422) {
-        this.outstanding = response.data.outstanding ?? []
+        this.outstanding[checklist.id] = response.data.outstanding ?? []
         return
       }
 
       if (this.$error(response.status, response.data?.message)) return
 
-      this.outstanding = []
+      this.outstanding[checklist.id] = []
       await this.load()
     },
   },
@@ -150,9 +187,10 @@ export default defineComponent({
 <template>
   <v-card :loading="loading">
     <v-card-title class="d-flex align-center flex-wrap ga-2">
-      <span class="text-title-large">Checklists</span>
-      <v-spacer />
-      <template v-if="!readonly">
+      <!-- Its own row on a phone, so the picker and Start fit side by side. -->
+      <span :class="['text-title-large', {'w-100': $vuetify.display.xs}]">Checklists</span>
+      <v-spacer class="d-none d-sm-block" />
+      <template v-if="writable">
         <v-select
           v-model="selectedTemplate"
           class="module-field"
@@ -181,7 +219,7 @@ export default defineComponent({
         v-if="!checklists.length && !loading"
         class="text-body-medium text-medium-emphasis mb-0"
       >
-        No checklists have been started against this record yet.
+        {{ failed ? "The checklists could not be loaded." : "No checklists have been started against this record yet." }}
       </p>
 
       <div
@@ -198,7 +236,7 @@ export default defineComponent({
           />
           <v-spacer />
           <v-btn
-            v-if="checklist.status !== 'complete' && !readonly"
+            v-if="editable(checklist)"
             color="success"
             variant="tonal"
             size="small"
@@ -209,7 +247,7 @@ export default defineComponent({
         </div>
 
         <v-alert
-          v-if="outstanding.length"
+          v-if="outstanding[checklist.id]?.length"
           type="info"
           variant="tonal"
           density="compact"
@@ -219,7 +257,7 @@ export default defineComponent({
         >
           <ul class="ps-4 mb-0">
             <li
-              v-for="reason in outstanding"
+              v-for="reason in outstanding[checklist.id]"
               :key="reason"
             >
               {{ reason }}
@@ -231,76 +269,77 @@ export default defineComponent({
           <v-list-item
             v-for="item in checklist.responses"
             :key="item.id"
+            class="py-3"
           >
-            <v-list-item-title>
-              {{ item.label }}
-              <v-chip
-                v-if="!item.is_required"
-                size="x-small"
-                label
-                class="ms-2"
-              >
-                Optional
-              </v-chip>
-            </v-list-item-title>
-            <v-list-item-subtitle v-if="item.help">
-              {{ item.help }}
-            </v-list-item-subtitle>
+            <!-- The answer sits beside the question while both fit, and below it
+                 on a phone. Not in #append: Vuetify never wraps that slot, so
+                 the question was squeezed to a few letters instead. -->
+            <div class="d-flex flex-wrap align-center ga-2">
+              <div class="question">
+                <v-list-item-title class="text-wrap">
+                  {{ item.label }}
+                  <v-chip
+                    v-if="!item.is_required"
+                    size="x-small"
+                    label
+                    class="ms-2"
+                  >
+                    Optional
+                  </v-chip>
+                </v-list-item-title>
+                <v-list-item-subtitle
+                  v-if="item.help"
+                  class="help"
+                >
+                  {{ item.help }}
+                </v-list-item-subtitle>
+              </div>
 
-            <!-- Evidence sits in the row BODY, not in #append. Vuetify sizes
-                 #append for small trailing adornments, so a full upload
-                 control there takes the width from the title: an item with
-                 requires_evidence collapsed its label to ~40px (vs ~306px
-                 without) and truncated it to "Ext…", while the answer toggle
-                 was squeezed until "N/A" clipped to "N". The row still
-                 rendered, so nothing errored — it just became unreadable
-                 exactly on the items a regulated checklist most needs read. -->
-            <div
-              v-if="evidence && item.requires_evidence && checklist.status !== 'complete' && !readonly"
-              class="mt-2"
-            >
-              <component
-                :is="evidence"
-                v-model="item.file_id"
-                label="Photo"
-              />
+              <!-- Read-only or complete: the chosen answer as a chip. A disabled
+                   toggle drew the chosen answer in the same faded grey as the
+                   others, so nobody could tell what was answered. v-show, not
+                   v-if: the toggle carries click listeners. It shows the saved
+                   answer, so a refused one does not look accepted. -->
+              <v-chip
+                v-show="!editable(checklist)"
+                :color="answerColor(item.status)"
+                size="small"
+                variant="tonal"
+              >
+                {{ answerTitle(item.status) }}
+              </v-chip>
+              <v-btn-toggle
+                v-show="editable(checklist)"
+                :model-value="item.status"
+                :class="{'w-100': $vuetify.display.xs}"
+                :density="$vuetify.display.xs ? 'default' : 'compact'"
+                variant="outlined"
+                divided
+                mandatory
+                @update:model-value="answer(checklist, item, $event)"
+              >
+                <v-btn
+                  v-for="option in answers"
+                  :key="option.value"
+                  :class="{'flex-grow-1': $vuetify.display.xs}"
+                  :value="option.value"
+                  :disabled="busy === item.id"
+                  size="small"
+                >
+                  {{ option.title }}
+                </v-btn>
+              </v-btn-toggle>
             </div>
 
-            <template #append>
-              <div class="d-flex align-center ga-2">
-                <!-- Read-only or complete: the chosen answer as a chip. A disabled
-                     toggle drew the chosen answer in the same faded grey as the
-                     others, so nobody could tell what was answered. v-show, not
-                     v-if: the toggle carries click listeners. -->
-                <v-chip
-                  v-show="readonly || checklist.status === 'complete'"
-                  :color="answerColor(item.status)"
-                  size="small"
-                  variant="tonal"
-                >
-                  {{ answerTitle(item.status) }}
-                </v-chip>
-                <v-btn-toggle
-                  v-show="!(readonly || checklist.status === 'complete')"
-                  :model-value="item.status"
-                  density="compact"
-                  variant="outlined"
-                  divided
-                  mandatory
-                >
-                  <v-btn
-                    v-for="option in answers"
-                    :key="option.value"
-                    :value="option.value"
-                    :disabled="busy === item.id"
-                    size="small"
-                    @click="answer(checklist, item, option.value)"
-                  >
-                    {{ option.title }}
-                  </v-btn>
-                </v-btn-toggle>
-              </div>
-            </template>
+            <component
+              :is="evidence"
+              v-if="evidence && (item.file_id || (item.requires_evidence && editable(checklist)))"
+              class="mt-2"
+              :label="item.label"
+              :model-value="item.file_id"
+              :readonly="!editable(checklist)"
+              @update:model-value="savePhoto(checklist, item, $event)"
+            />
           </v-list-item>
         </v-list>
       </div>
@@ -316,5 +355,21 @@ export default defineComponent({
 .module-field {
   flex: 1 1 12rem;
   max-width: 18rem;
+}
+
+.question {
+  flex: 1 1 12rem;
+  min-width: 0;
+
+  /* On a phone every answer goes below its question. Left to wrap by itself, a
+     short one stayed beside it and a long one did not. */
+  @media (max-width: 599.98px) {
+    flex-basis: 100%;
+  }
+}
+
+/* Vuetify cuts a list subtitle off after its first line. */
+.help {
+  display: block;
 }
 </style>
