@@ -125,7 +125,7 @@ export default defineComponent({
              #body sits straight inside the v-card, and the dense row's negative
              margins pushed the switches past the card's left edge. -->
         <v-card-text>
-          <v-row dense>
+          <v-row density="compact">
             <v-col cols="12">
               <AppTextField
                 v-model="form.title"

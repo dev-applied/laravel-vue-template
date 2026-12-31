@@ -8,16 +8,15 @@
         <template #default="{ isHovering, props: hoverProps }">
           <v-img
             v-if="fileId"
+            class="module-clickable"
             :src="$file.url(fileId)"
             position="top center"
-            style="cursor: pointer"
             v-bind="mergeProps(props, $attrs, hoverProps)"
           >
             <slot>
               <div
                 :style="{opacity: isHovering ? 1 : 0}"
-                class="d-flex w-100 justify-end"
-                style="transition: opacity 0.3s ease"
+                class="d-flex w-100 justify-end module-fade"
               >
                 <v-icon>open_in_full</v-icon>
               </div>
@@ -52,9 +51,7 @@
             close
           </v-icon>
         </v-card-title>
-        <v-card-text
-          style="height: calc(100vh - 75px); display: flex; justify-content: center; flex-direction: column;"
-        >
+        <v-card-text class="module-lightbox-stage">
           <!-- Guarded like the thumbnail above. fileId is optional, and without
                this the open dialog asked for /files/view/undefined. -->
           <v-img
@@ -103,4 +100,26 @@ withDefaults(defineProps<{
 })
 </script>
 <style scoped>
+
+.module-clickable {
+  cursor: pointer;
+}
+
+.module-fade {
+  transition: opacity var(--v-module-motion-slow, 240ms) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-fade {
+    transition: none;
+  }
+}
+
+/* Fills the dialog below its toolbar and centers the image vertically. */
+.module-lightbox-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(100vh - var(--v-module-lightbox-chrome-h, 75px));
+}
 </style>

@@ -9,6 +9,12 @@ use Modules\Dashboard\Support\DashboardRegistry;
 beforeEach(function () {
     $this->user     = User::factory()->create();
     $this->registry = app(DashboardRegistry::class);
+
+    // Start from an empty registry. The registry is a singleton and every
+    // module + project provider has already registered into it by now, so
+    // without this these tests assert on whatever the host app happens to
+    // ship — they pass in a bare template and fail in any real project.
+    $this->registry->flush();
 });
 
 test('registered widgets come back in one batched response', function () {

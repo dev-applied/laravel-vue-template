@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppServerValidationForm from "@/components/AppServerValidationForm.vue"
 import AppTextField from "@/components/fields/AppTextField.vue"
@@ -16,7 +17,7 @@ interface ExampleNote {
  */
 export default defineComponent({
   name: "ExampleNotesPage",
-  components: {AppServerValidationForm, AppTextField},
+  components: {AppPageHeader, AppServerValidationForm, AppTextField},
   data() {
     return {
       notes: [] as ExampleNote[],
@@ -52,9 +53,7 @@ export default defineComponent({
         cols="12"
         md="8"
       >
-        <h1 class="text-headline-large mb-4">
-          Example Notes
-        </h1>
+        <AppPageHeader title="Example Notes" />
 
         <app-server-validation-form
           endpoint="/example-notes"

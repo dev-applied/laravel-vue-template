@@ -67,6 +67,18 @@ php artisan module:add Auth --option sso=oidc
 php artisan migrate     # user_sso_identities
 ```
 
+**Known issue with `saml` (since 2026-12-26): single logout and encrypted
+assertions do not work on a fresh install.** Composer now installs only
+xmlseclibs 5, because every older release has a security advisory. php-saml's
+newest release (4.6.0) still requires the older xmlseclibs, so Composer falls
+back to php-saml 4.3.1, which accepts xmlseclibs 5 without supporting it. Plain
+signed sign-in works. Single logout (both directions) and encrypted assertions
+fail. Do not turn on `SAML_WANT_ASSERTIONS_ENCRYPTED`, and do not rely on single
+logout, until a php-saml release supports xmlseclibs 5 (SAML-Toolkits/php-saml
+issue 686). The six affected tests in `SamlTest.php` skip while that pair is
+installed and run again on their own once a newer php-saml arrives. Do not work
+around it by ignoring xmlseclibs' security advisories.
+
 Both protocols end the same way, so the app has ONE completion path regardless of
 which is installed: a single-use handoff code, redeemed at
 `POST /api/v1/auth/sso/exchange`, landing on the `SsoCompletePage` route.
@@ -176,7 +188,7 @@ Three things worth knowing before changing any of it:
 
 A note for anyone porting this: SLO is HTTP-Redirect binding, and the signature
 covers the URL-encoded **query string** in a fixed parameter order — not the XML.
-`$request->getQueryString()` is the wrong source for it: Symfony normalises,
+`$request->getQueryString()` is the wrong source for it: Symfony normalizes,
 which ksorts the parameters and re-encodes them RFC3986 (`Request.php:679`), so
 neither the order nor the bytes survive. The raw `QUERY_STRING` off the server
 bag is what the IdP signed. The endpoint also tries both of php-saml's

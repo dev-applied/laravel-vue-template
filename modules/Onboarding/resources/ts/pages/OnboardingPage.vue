@@ -1,11 +1,12 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import {useOnboarding, type OnboardingStep} from "@modules/Onboarding/resources/ts/composables/useOnboarding"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 
 export default defineComponent({
   name: "OnboardingPage",
-  components: {AppEmptyState},
+  components: {AppPageHeader, AppEmptyState},
   setup() {
     return useOnboarding()
   },
@@ -44,19 +45,17 @@ export default defineComponent({
 
 <template>
   <v-container class="py-8">
-    <div class="d-flex align-center flex-wrap ga-2 mb-2">
-      <h1 class="text-headline-small text-md-headline-medium mb-0">
-        Set up your account
-      </h1>
-      <v-spacer />
-      <v-btn
-        v-if="hasSkippable"
-        variant="text"
-        @click="skipAll"
-      >
-        Skip the optional steps
-      </v-btn>
-    </div>
+    <AppPageHeader title="Set up your account">
+      <template #actions>
+        <v-btn
+          v-if="hasSkippable"
+          variant="text"
+          @click="skipAll"
+        >
+          Skip the optional steps
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <p class="text-body-medium text-medium-emphasis">
       {{ state.completedCount }} of {{ state.total }} done.
@@ -88,9 +87,11 @@ export default defineComponent({
       description="There are no setup steps for your account."
     />
 
+    <!-- :lines="false" and text-wrap: a step's title and description wrap
+         instead of being cut off with an ellipsis on a phone. -->
     <v-list
       v-else
-      lines="two"
+      :lines="false"
     >
       <v-list-item
         v-for="step in state.steps"
@@ -98,7 +99,10 @@ export default defineComponent({
         :prepend-icon="step.completed ? 'check_circle' : (step.icon ?? 'radio_button_unchecked')"
         :class="step.completed ? 'text-medium-emphasis' : ''"
       >
-        <v-list-item-title :class="step.completed ? 'text-decoration-line-through' : ''">
+        <v-list-item-title
+          class="text-wrap"
+          :class="step.completed ? 'text-decoration-line-through' : ''"
+        >
           {{ step.label }}
           <v-chip
             v-if="!step.required"

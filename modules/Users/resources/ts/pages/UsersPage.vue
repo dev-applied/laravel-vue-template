@@ -1,19 +1,17 @@
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap mb-4 ga-2">
-      <h1 class="text-headline-large">
-        Users
-      </h1>
-      <v-spacer />
-      <v-btn
-        v-if="forbidden === false"
-        color="primary"
-        prepend-icon="person_add"
-        @click="add"
-      >
-        New User
-      </v-btn>
-    </div>
+    <AppPageHeader title="Users">
+      <template #actions>
+        <v-btn
+          v-if="forbidden === false"
+          color="primary"
+          prepend-icon="person_add"
+          @click="add"
+        >
+          New User
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <!-- Someone without manage-users who opens /users directly sees a no-access
          state instead of New User, the filters, and a table showing the raw
@@ -35,6 +33,7 @@
             hide-details
             label="Search name or email"
             max-width="320"
+            min-width="220"
             prepend-inner-icon="search"
           />
           <v-select
@@ -44,6 +43,7 @@
             :items="statuses"
             label="Status"
             max-width="200"
+            min-width="160"
           />
         </v-card-text>
       </v-card>
@@ -54,6 +54,7 @@
         :filters="filters"
         :headers="headers"
         :items-per-page="25"
+        mobile-breakpoint="sm"
         striped-rows
       >
         <template #[`item.name`]="{ item }">
@@ -163,6 +164,7 @@
 </template>
 
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppPaginationTable from "@/components/AppPaginationTable.vue"
@@ -172,7 +174,7 @@ import useUsers, {type ManagedUser} from "@modules/Users/resources/ts/composable
 
 export default defineComponent({
   name: "UsersPage",
-  components: {AppEmptyState, AppPaginationTable, AppTimeAgo, UserFormDialog},
+  components: {AppPageHeader, AppEmptyState, AppPaginationTable, AppTimeAgo, UserFormDialog},
   setup() {
     return useUsers()
   },

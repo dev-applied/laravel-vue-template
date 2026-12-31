@@ -1,0 +1,74 @@
+////
+/// The status rail.
+///
+/// One device, used the same way across every module that carries state: a bar
+/// on the leading edge saying "this one needs a person". `neutral` draws
+/// nothing, which is the point — an ordinary screen has no rails at all, so the
+/// ones that do appear read instantly.
+///
+/// The rail is never the only thing naming a state. A column heading, a status
+/// badge, or a label always says the same thing in words, so nothing is lost
+/// when the color is not perceivable.
+///
+/// Configure at import time:
+///
+///   @use "../../scss/rail" with (
+///     $rail-meanings: ("active": "secondary", "blocked": "error"),
+///   );
+////
+
+/// Maps a MEANING onto a Vuetify theme color. Keys become modifier classes
+/// (`.app-rail--blocked`); values are theme color names, so re-branding the
+/// host theme re-colors every rail with no change here.
+$rail-meanings: (
+  "active":    "primary",
+  "attention": "warning",
+  "blocked":   "error",
+  "done":      "success",
+) !default;
+
+/// Falls back to 3px so a module dropped into a project that has configured
+/// nothing still renders the rail.
+$rail-width: var(--v-module-rail-width, 3px) !default;
+
+/// Matched to the token used for state changes elsewhere, so a rail appearing
+/// and a row highlighting happen on the same clock.
+$rail-transition: var(--v-module-motion-fast, 120ms) !default;
+
+/// The class the MARKUP uses for the meaning modifier. Modifiers are emitted as
+/// `&.app-rail--blocked`, not `&--blocked`, so the mixin can be included under
+/// any selector — `.tasks-row`, `.app-rail`, `.sync-row` — and still match the
+/// element. Deriving them from `&` silently produced `.tasks-row--blocked`,
+/// which matched nothing, and the rail rendered 3px wide and fully transparent.
+$rail-class: "app-rail" !default;
+
+@mixin status-rail($meanings: $rail-meanings, $class: $rail-class) {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    // Follows the writing direction instead of stranding itself on the wrong
+    // edge under RTL.
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: #{$rail-width};
+    border-start-start-radius: inherit;
+    border-end-start-radius: inherit;
+    opacity: 0;
+    transition: opacity #{$rail-transition} ease;
+  }
+
+  @each $name, $color in $meanings {
+    &.#{$class}--#{$name}::before {
+      background: rgb(var(--v-theme-#{$color}));
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+}

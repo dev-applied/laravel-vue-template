@@ -65,7 +65,7 @@ public function boot(SettingRegistry $settings): void
 Types: `string`, `text`, `boolean`, `integer`, `float`, `select`, `json`.
 
 Then define who may manage them — undefined denies, which is the right way
-round for a screen that changes app behaviour:
+round for a screen that changes app behavior:
 
 ```php
 Gate::define('manage-settings', fn ($user) => $user->isAdmin());

@@ -15,7 +15,10 @@ class ModuleServiceProvider extends ServiceProvider
     {
         // Single-tenant by default. A multi-tenant project rebinds this once
         // and every query in the module is covered — see Support/SavedViewScope.
-        $this->app->bind(SavedViewScope::class, NullScope::class);
+        // bindIf, NOT bind — a plain bind here silently beats any project
+        // override whose provider registered earlier, and provider order is
+        // the alphabetical order of modules/*. See NullScope.
+        $this->app->bindIf(SavedViewScope::class, NullScope::class);
     }
 
     public function boot(): void

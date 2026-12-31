@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
@@ -8,7 +9,7 @@ import type {AuditEntry} from "@modules/AuditLog/resources/ts/components/AuditTr
 /** Project-wide trail. Gated server-side by the project's viewAuditLog gate. */
 export default defineComponent({
   name: "AuditLogPage",
-  components: {AppTimeAgo, AppEmptyState, AppSelect},
+  components: {AppPageHeader, AppTimeAgo, AppEmptyState, AppSelect},
   data() {
     return {
       entries: [] as AuditEntry[],
@@ -57,19 +58,19 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center mb-4 ga-4">
-      <h1 class="text-headline-large">
-        Audit log
-      </h1>
-      <v-spacer />
+    <AppPageHeader title="Audit log" />
+
+    <div
+      v-if="forbidden === false"
+      class="module-filters"
+    >
       <AppSelect
-        v-if="forbidden === false"
         v-model="filters.event"
-        :items="events"
-        label="Event"
+        class="module-field"
         density="compact"
         hide-details
-        style="max-width: 200px"
+        :items="events"
+        label="Event"
         @update:model-value="load"
       />
     </div>
@@ -126,3 +127,29 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Filters are controls, not content, so they sit in a recessed strip rather
+   than a card. They were briefly inside AppPageHeader's #actions slot, which
+   is a ms-auto button area — the fields flexed and wrapped into a narrow
+   column stacked down the right-hand side of the page. */
+.module-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--v-module-gutter, 16px);
+  padding: calc(var(--v-module-gutter, 16px) * 0.75) var(--v-module-gutter, 16px);
+  margin-bottom: var(--v-module-gutter, 16px);
+  border-radius: var(--v-module-card-radius, 12px);
+  background: rgba(var(--v-theme-on-surface), var(--v-module-surface-sunken, 0.04));
+}
+
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+</style>

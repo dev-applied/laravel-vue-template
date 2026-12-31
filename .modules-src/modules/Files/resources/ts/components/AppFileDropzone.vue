@@ -734,11 +734,11 @@ const clearErrors = function () {
 }
 
 .dropzone {
-  // These are aliases onto the Vuetify theme, not colours of their own. They
+  // These are aliases onto the Vuetify theme, not colors of their own. They
   // used to be literal RGB triplets, which meant the indirection LOOKED like
   // theming while a brand palette change left the dropzone untouched — the
   // component was a hardcoded blue island in every project that installed it.
-  // Vuetify publishes each theme colour as an "R, G, B" triplet, which is the
+  // Vuetify publishes each theme color as an "R, G, B" triplet, which is the
   // same shape the rgba() calls below already expect.
   --v3-dropzone--primary: var(--v-theme-primary);
   --v3-dropzone--border: var(--v-border-color);
@@ -908,7 +908,7 @@ const clearErrors = function () {
       font-size: 14px;
 
       text-align: center;
-      // Sits on the dark image overlay, so it wants the SURFACE colour
+      // Sits on the dark image overlay, so it wants the SURFACE color
       // (light in a light theme) rather than its inverse.
       color: rgb(var(--v-theme-surface));
       max-width: 40%;
@@ -965,7 +965,7 @@ const clearErrors = function () {
 .progress-bar-container {
   position: absolute;
   bottom: 0;
-  // The track behind the bar, not a colour in its own right.
+  // The track behind the bar, not a color in its own right.
   background-color: rgba(var(--v-theme-on-surface), 0.2);
   border-radius: 5px;
   overflow: hidden;

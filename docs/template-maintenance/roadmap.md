@@ -15,7 +15,14 @@ In-flight + planned work, grouped **by concept** (one `##` per initiative / area
 - [x] **Owner dropdown stops looping.** A plain-list response is one page (it asked for page NaN forever), a function item-value no longer reloads the list on every keystroke, the current value stays in the list, and the users lookup always returns the selected user: 2026-12-28
 - [x] **Every signed-in screen gets a top bar, side menu and Log out.** The Default layout renders AdminLayout's chrome, with a menu built from `resources/ts/navigation.ts` and each module's `nav.ts`: 2026-12-28
 - [x] **Small fixes from the walks.** No "/255" counters, item actions only for the owner, Button link must be a link, no toast repeating a field error, toasts bottom left on wide screens, plain Audience hint, root URL goes to the dashboard, the items search survives an edit, announcements show their start date: 2026-12-28
-- [~] **Older walk problems and a module audit.** Plain wording, lock states, dates, Owner typing, unsaved-edit guard, controls that cannot work hidden. `fix/older-form-findings`
+- [x] **Older walk problems and a module audit.** Plain wording, lock states, dates, Owner typing, unsaved-edit guard, controls that cannot work hidden: 2026-12-29
+- [~] **Template module copies match the modules repo.** `.modules-src` and installed copies refreshed; the drift kept modules CI red. `chore/refresh-module-copies`
+- [ ] **File images and links use server-signed URLs.** Nothing reads the `?token=` file links carry, so every thumbnail and preview fails.
+- [ ] **Checklist rules and photos.** Server enforces who may answer; a photo saves on upload; answers fit a phone.
+- [ ] **Import wizard steps.** Next needs a file; one row of Previous/Next.
+- [ ] **A screen to create and edit forms.** FormBuilder has the API and no UI.
+- [ ] **Smaller problems from the walks (one follow-up PR, after the features).** Eight list screens cut off or scrolling sideways on a phone; Stop impersonating while offline; the banner forgetting the real user after a reload; abandoned wizard uploads in import history; import delete buttons all named "Delete import"; side menu screen-reader names; no message after deleting an item; no undo for Onboarding "Mark done"; lowercase "items" and "completed" in Imports and Exports; dashes in three Onboarding strings; the item edit page not reloading on a new URL; an editable form for a missing item.
+- [!] **SAML single logout and encrypted assertions on fresh installs.** xmlseclibs 5 is now the only installable version and php-saml 4.6.0 does not support it, so Composer picks php-saml 4.3.1. Plain signed sign-in works; the six affected tests skip until a newer php-saml installs. blocked-on: a php-saml release that supports xmlseclibs 5 (SAML-Toolkits/php-saml issue 686)
 
 ## Vite watch list pinned to the project root
 

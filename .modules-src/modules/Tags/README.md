@@ -4,7 +4,7 @@ Polymorphic tags for any model, with a filter that plugs into the existing
 listing stack.
 
 Ad-hoc categorisation recurs across client repos, almost always as a
-comma-separated string column — unfilterable, unnormalised, and full of the
+comma-separated string column — unfilterable, unnormalized, and full of the
 same word three times with different capitalisation.
 
 ## What it gives you
@@ -110,7 +110,7 @@ people should be able to tag things; far fewer should be able to rename a tag
 out from under everyone.
 
 **Free text is allowed in the input.** Forcing people to pick from a list means
-the list never grows; normalisation is what keeps it tidy instead.
+the list never grows; normalization is what keeps it tidy instead.
 
 ## Existing databases
 
@@ -122,8 +122,8 @@ php artisan tags:dedupe --dry-run   # show what would merge
 php artisan tags:dedupe             # do it
 ```
 
-It groups by normalised slug and keeps the most-used name — the one people
-already recognise.
+It groups by normalized slug and keeps the most-used name — the one people
+already recognize.
 
 ## Frontend
 

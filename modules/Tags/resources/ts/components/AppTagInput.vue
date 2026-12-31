@@ -6,7 +6,7 @@ import useTags, {useRecordTags, type Tag} from "@modules/Tags/resources/ts/compo
  * Tag chips on a record, with autocomplete over the existing pool.
  *
  * Free text is allowed on purpose: forcing people to pick from a list means
- * the list never grows, and the slug normalisation is what keeps it tidy
+ * the list never grows, and the slug normalization is what keeps it tidy
  * instead.
  */
 export default defineComponent({

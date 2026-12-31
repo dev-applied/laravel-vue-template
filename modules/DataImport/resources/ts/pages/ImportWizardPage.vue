@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import {useMessageStore} from "@/stores/message"
 import AppWizardSteps from "@/components/AppWizardSteps.vue"
@@ -16,7 +17,7 @@ interface DryRun {total: number, imported: number, failed: number, errors: {line
  */
 export default defineComponent({
   name: "ImportWizardPage",
-  components: {AppWizardSteps, AppSelect},
+  components: {AppPageHeader, AppWizardSteps, AppSelect},
   data() {
     return {
       step: 1,
@@ -116,9 +117,7 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <h1 class="text-headline-large mb-4">
-      Import data
-    </h1>
+    <AppPageHeader title="Import data" />
 
     <AppWizardSteps
       v-model="step"

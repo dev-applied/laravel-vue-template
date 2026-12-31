@@ -13,7 +13,7 @@ is a module you cannot install twice.
 
 Laravel's `Broadcast::routes()` defaults to `web`. An SPA on cookie auth works
 either way; a **Capacitor build on a bearer token does not**, and the failure is
-a socket that connects happily and then authorises no private channel at all —
+a socket that connects happily and then authorizes no private channel at all —
 no error, just nothing ever arriving.
 
 This module registers `POST /api/v1/broadcasting/auth` behind `auth:sanctum`.
@@ -66,7 +66,7 @@ The line that quietly undoes it is `Broadcast::channel('{anything}', fn () => tr
 added to make a demo work, which opens every channel in the app.
 
 `presence()` exists as its own method because the return types differ in a way
-that is easy to get wrong by habit: `true` is a valid authorisation **and** an
+that is easy to get wrong by habit: `true` is a valid authorization **and** an
 empty member payload, so a presence channel guarded like a private one connects
 fine and shows nobody. A presence guard returns the array other members see.
 
@@ -91,7 +91,7 @@ so a user keeps reading a screen that stopped updating twenty minutes ago and
 believes it. It stays hidden when realtime is merely *unconfigured* — that is
 not broken, and telling every user about it is noise.
 
-Call `disconnect()` on sign-out. A socket authorised as the previous user must
+Call `disconnect()` on sign-out. A socket authorized as the previous user must
 not survive them.
 
 ## The Reverb service
@@ -119,4 +119,4 @@ not survive them.
 `RealtimeTest.php` — the config being public and honest about `enabled`, the
 served host beating a baked one, auth refusing an anonymous request, an
 unguarded channel being refused even to a signed-in user, a guarded channel
-authorising only who it names, and the presence-versus-private return type.
+authorizing only who it names, and the presence-versus-private return type.

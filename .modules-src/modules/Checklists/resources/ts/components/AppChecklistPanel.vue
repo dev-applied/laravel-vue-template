@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
 import {defineAsyncComponent, defineComponent, markRaw, type PropType} from "vue"
 
 // import.meta.glob, not a static import: the `evidence=none` variant DROPS this
@@ -38,6 +39,9 @@ interface Checklist {
  */
 export default defineComponent({
   name: "AppChecklistPanel",
+  // Registered, not only imported: an Options API component has to list it,
+  // and the unused import failed the build ("defined but never used").
+  components: {AppStatusBadge},
   props: {
     subjectType: {type: String, required: true},
     subjectId: {type: [Number, String] as PropType<number | string>, required: true},
@@ -49,6 +53,10 @@ export default defineComponent({
   },
   data() {
     return {
+      STATUS_MAP: {
+        complete:   {color: "success", icon: "task_alt",  label: "Complete"},
+        incomplete: {color: "warning", icon: "pending",   label: "Incomplete"},
+      },
       checklists: [] as Checklist[],
       templates: [] as {id: number, name: string}[],
       outstanding: [] as string[],
@@ -147,13 +155,13 @@ export default defineComponent({
       <template v-if="!readonly">
         <v-select
           v-model="selectedTemplate"
+          class="module-field"
           :items="templates"
           item-title="name"
           item-value="id"
           density="compact"
           hide-details
           placeholder="Start a checklist…"
-          style="max-width: 260px"
           aria-label="Choose a checklist template"
         />
         <v-btn
@@ -183,13 +191,11 @@ export default defineComponent({
       >
         <div class="d-flex align-center flex-wrap ga-2 mb-2">
           <span class="text-title-large">{{ checklist.name }}</span>
-          <v-chip
-            :color="checklist.status === 'complete' ? 'success' : 'warning'"
+          <AppStatusBadge
+            :map="STATUS_MAP"
             size="small"
-            label
-          >
-            {{ checklist.status }}
-          </v-chip>
+            :value="checklist.status"
+          />
           <v-spacer />
           <v-btn
             v-if="checklist.status !== 'complete' && !readonly"
@@ -241,14 +247,27 @@ export default defineComponent({
               {{ item.help }}
             </v-list-item-subtitle>
 
+            <!-- Evidence sits in the row BODY, not in #append. Vuetify sizes
+                 #append for small trailing adornments, so a full upload
+                 control there takes the width from the title: an item with
+                 requires_evidence collapsed its label to ~40px (vs ~306px
+                 without) and truncated it to "Ext…", while the answer toggle
+                 was squeezed until "N/A" clipped to "N". The row still
+                 rendered, so nothing errored — it just became unreadable
+                 exactly on the items a regulated checklist most needs read. -->
+            <div
+              v-if="evidence && item.requires_evidence && checklist.status !== 'complete' && !readonly"
+              class="mt-2"
+            >
+              <component
+                :is="evidence"
+                v-model="item.file_id"
+                label="Photo"
+              />
+            </div>
+
             <template #append>
               <div class="d-flex align-center ga-2">
-                <component
-                  :is="evidence"
-                  v-if="evidence && item.requires_evidence && checklist.status !== 'complete' && !readonly"
-                  v-model="item.file_id"
-                  label="Photo"
-                />
                 <!-- Read-only or complete: the chosen answer as a chip. A disabled
                      toggle drew the chosen answer in the same faded grey as the
                      others, so nobody could tell what was answered. v-show, not
@@ -288,3 +307,14 @@ export default defineComponent({
     </v-card-text>
   </v-card>
 </template>
+
+<style scoped lang="scss">
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+</style>

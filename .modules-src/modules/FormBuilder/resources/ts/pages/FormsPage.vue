@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
@@ -11,7 +12,7 @@ interface FormRow {
 
 export default defineComponent({
   name: "FormsPage",
-  components: {AppEmptyState, AppTimeAgo},
+  components: {AppPageHeader, AppEmptyState, AppTimeAgo},
   data() {
     return {
       forms: [] as FormRow[],
@@ -66,9 +67,7 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <h1 class="text-headline-large mb-4">
-      Forms
-    </h1>
+    <AppPageHeader title="Forms" />
 
     <v-card>
       <v-progress-linear

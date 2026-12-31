@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
@@ -13,7 +14,7 @@ interface Ticket {
 
 export default defineComponent({
   name: "TicketsPage",
-  components: {AppEmptyState, AppTimeAgo, AppSelect, AppTextField},
+  components: {AppPageHeader, AppEmptyState, AppTimeAgo, AppSelect, AppTextField},
   data() {
     return {
       tickets: [] as Ticket[],
@@ -58,27 +59,25 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <h1 class="text-headline-large mb-4">
-      Support queue
-    </h1>
+    <AppPageHeader title="Support queue" />
 
     <v-card class="mb-4">
       <v-card-text class="d-flex ga-3 flex-wrap align-center">
         <AppSelect
           v-model="filters.status"
+          class="module-field"
           :items="statuses"
           label="Status"
           density="compact"
           hide-details
-          style="max-width: 200px"
           @update:model-value="load"
         />
         <AppTextField
           v-model="filters.search"
+          class="module-field"
           label="Search subject, email or reference"
           density="compact"
           hide-details
-          style="min-width: 260px"
           @keyup.enter="load"
         />
         <v-checkbox
@@ -108,7 +107,7 @@ export default defineComponent({
           <tr
             v-for="ticket in tickets"
             :key="ticket.id"
-            style="cursor: pointer"
+            class="module-clickable"
             @click="$router.push($routeTo(ROUTES.TICKET, {id: ticket.id}))"
           >
             <td class="font-weight-medium">
@@ -162,3 +161,18 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+
+.module-clickable {
+  cursor: pointer;
+}
+</style>

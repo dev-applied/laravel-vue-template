@@ -42,12 +42,9 @@
       @click:row="onRowClick"
     >
       <template #[`item.status`]="{ item }">
-        <v-chip
-          :color="statusColor(item.status)"
-          size="small"
-        >
-          {{ item.status }}
-        </v-chip>
+        <!-- The shared badge, not a chip of its own. This one used Vuetify's
+             grey for "archived": gray text on a gray tint at 2.2:1. -->
+        <app-status-badge :value="item.status" />
       </template>
 
       <template #[`item.due_date`]="{ item }">
@@ -93,6 +90,7 @@
 import { defineAsyncComponent, defineComponent, markRaw } from "vue"
 import ItemFilterBar from "./_components/ItemFilterBar.vue"
 import AppPaginationTable from "@/components/AppPaginationTable.vue"
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
 import dayjs from "@/utils/dayjs"
 
 // import.meta.glob, not a static import: modules/Exports may not be installed,
@@ -115,7 +113,7 @@ const savedFilters = (): ReturnType<typeof defaultFilters> => {
 const exportPath = "/modules/Exports/resources/ts/components/AppExportButton.vue"
 
 export default defineComponent({
-  components: { ItemFilterBar, AppPaginationTable },
+  components: { ItemFilterBar, AppPaginationTable, AppStatusBadge },
   data() {
     return {
       // markRaw: a component object stored in data() gets made reactive, which
@@ -142,9 +140,6 @@ export default defineComponent({
     },
   },
   methods: {
-    statusColor(status: string): string {
-      return ({ active: "success", archived: "grey", draft: "warning" } as Record<string, string>)[status] ?? "grey"
-    },
     formatDate(date: string | null): string {
       return date ? dayjs(date).format("MMM D, YYYY") : "—"
     },

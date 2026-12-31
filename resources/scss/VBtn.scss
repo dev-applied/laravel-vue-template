@@ -3,3 +3,11 @@
     font-weight: 600;
   }
 }
+
+// Same reason as VChip.scss: a tonal button draws its label in its own color
+// over a 12% tint of that color, and Onboarding's primary "Mark done" measured
+// 4.4:1. The label takes the surface's text color and the tint keeps the color.
+// A disabled button still fades: Vuetify dims the whole button with opacity.
+.v-btn.v-btn--variant-tonal .v-btn__content {
+  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+}

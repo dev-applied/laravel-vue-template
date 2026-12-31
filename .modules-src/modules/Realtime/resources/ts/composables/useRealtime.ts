@@ -94,7 +94,7 @@ export function useRealtime() {
           enabledTransports: ["ws", "wss"],
           cluster: config.cluster,
           // The auth endpoint is this module's, not Laravel's default: it is
-          // behind auth:sanctum so a bearer-token client can authorise private
+          // behind auth:sanctum so a bearer-token client can authorize private
           // channels. axios has already attached the header.
           // pusher-js types the callback's first argument as `Error | null`,
           // not a boolean — the older boolean signature is the deprecated one,
@@ -135,7 +135,7 @@ export function useRealtime() {
       echo?.leave(channel)
     },
 
-    /** Close everything. For sign-out — a socket authorised as the previous user must not survive it. */
+    /** Close everything. For sign-out — a socket authorized as the previous user must not survive it. */
     disconnect(): void {
       echo?.disconnect()
       echo = null

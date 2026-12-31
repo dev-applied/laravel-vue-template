@@ -9,7 +9,7 @@ use Modules\Favorites\Support\FavoritableRegistry;
 use Modules\Favorites\Tests\Support\FavoritableItem;
 
 /**
- * A favourite looks trivial and is not: it is a per-user record keyed to an
+ * A favorite looks trivial and is not: it is a per-user record keyed to an
  * arbitrary model named in the URL, and its list endpoint reads labels back out
  * of those models. Both halves are the interesting part.
  */
@@ -115,7 +115,7 @@ test('a registered type with a missing record is still a 404', function () {
 // Authorization — the half that is easy to miss
 // ---------------------------------------------------------------------------
 
-test('a record the user cannot view cannot be favourited', function () {
+test('a record the user cannot view cannot be favorited', function () {
     // This is the reason the registry takes an ability at all. The list
     // endpoint reads a LABEL back out of every starred record, so without a
     // check, starring is a way to read the title of anything you can name —
@@ -162,7 +162,7 @@ test('the whole surface requires authentication', function () {
 // The list
 // ---------------------------------------------------------------------------
 
-test('the list shows only the caller own favourites', function () {
+test('the list shows only the caller own favorites', function () {
     toggleFavorite($this->user, 'item', $this->item->id)->assertOk();
     toggleFavorite($this->other, 'item', $this->item->id)->assertOk();
 
@@ -185,7 +185,7 @@ test('the list returns the registry alias, never the class name', function () {
         ->and(json_encode($row))->not->toContain('App\\Models');
 });
 
-test('a favourite outlives its target without breaking the list', function () {
+test('a favorite outlives its target without breaking the list', function () {
     // A hard-deleted record leaves the row pointing at nothing. The list has to
     // render that as unavailable rather than failing the whole page.
     toggleFavorite($this->user, 'item', $this->item->id);
@@ -216,7 +216,7 @@ test('isFavoritedBy answers for the given user only', function () {
 
     expect($item->isFavoritedBy($this->user))->toBeTrue()
         ->and($item->isFavoritedBy($this->other))->toBeFalse()
-        // A guest has no favourites — fail closed rather than throwing.
+        // A guest has no favorites — fail closed rather than throwing.
         ->and($item->isFavoritedBy(null))->toBeFalse();
 });
 
@@ -244,7 +244,7 @@ test('favoritedBy scopes a query to one user starred records', function () {
         ->and(FavoritableItem::query()->favoritedBy(null)->count())->toBe(0);
 });
 
-test('deleting a user takes their favourites with them', function () {
+test('deleting a user takes their favorites with them', function () {
     toggleFavorite($this->user, 'item', $this->item->id);
 
     $this->user->delete();

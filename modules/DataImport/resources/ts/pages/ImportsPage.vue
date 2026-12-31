@@ -1,4 +1,6 @@
 <script lang="ts">
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
@@ -12,9 +14,17 @@ interface ImportRow {
 
 export default defineComponent({
   name: "ImportsPage",
-  components: {AppEmptyState, AppTimeAgo},
+  components: {AppStatusBadge, AppPageHeader, AppEmptyState, AppTimeAgo},
   data() {
     return {
+      // Import lifecycle as a MEANING, so a re-brand of the host theme
+      // re-colors these without touching the module.
+      STATUS_MAP: {
+        uploaded:   {color: "warning", icon: "upload_file"},
+        processing: {color: "primary", icon: "autorenew"},
+        completed:  {color: "success", icon: "task_alt"},
+        failed:     {color: "error",   icon: "error"},
+      },
       imports: [] as ImportRow[],
       loading: false,
       expanded: null as number | null,
@@ -32,9 +42,7 @@ export default defineComponent({
 
       this.imports = response.data.data
     },
-    statusColor(status: string): string {
-      return {completed: "success", failed: "error", processing: "info", uploaded: "warning"}[status] ?? "default"
-    },
+
     async remove(row: ImportRow) {
       if (!await this.$confirm("Delete import?", "The import and its uploaded file will be removed.", "error", {buttonTrueText: "Delete", buttonFalseText: "Cancel", buttonTrueColor: "error"})) return
 
@@ -49,26 +57,24 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap mb-4 ga-2">
-      <h1 class="text-headline-large">
-        Imports
-      </h1>
-      <v-spacer />
-      <v-btn
-        variant="text"
-        prepend-icon="refresh"
-        @click="load"
-      >
-        Refresh
-      </v-btn>
-      <v-btn
-        color="primary"
-        prepend-icon="add"
-        @click="$router.push($routeTo(ROUTES.IMPORT_NEW))"
-      >
-        New import
-      </v-btn>
-    </div>
+    <AppPageHeader title="Imports">
+      <template #actions>
+        <v-btn
+          variant="text"
+          prepend-icon="refresh"
+          @click="load"
+        >
+          Refresh
+        </v-btn>
+        <v-btn
+          color="primary"
+          prepend-icon="add"
+          @click="$router.push($routeTo(ROUTES.IMPORT_NEW))"
+        >
+          New import
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <v-card :loading="loading">
       <v-table v-if="imports.length">
@@ -92,13 +98,11 @@ export default defineComponent({
               <td>{{ row.originalName }}</td>
               <td>{{ row.target }}</td>
               <td>
-                <v-chip
-                  :color="statusColor(row.status)"
+                <AppStatusBadge
+                  :map="STATUS_MAP"
                   size="small"
-                  label
-                >
-                  {{ row.status }}
-                </v-chip>
+                  :value="row.status"
+                />
               </td>
               <td>{{ row.importedRows }} / {{ row.totalRows }}</td>
               <td>

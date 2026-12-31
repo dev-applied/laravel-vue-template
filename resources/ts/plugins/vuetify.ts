@@ -21,6 +21,10 @@ const lightTheme: ThemeDefinition = {
     // #00d3ee, #5cb860, #ffa21a) measured 3.3, 1.8, 2.5 and 2.0 on white, so
     // field errors, status chips, info notes and the delete button were hard
     // to read. A project restyling these should keep the same contrast.
+    // The tint passes only over white: over the page's gray or a striped row it
+    // dropped to 3.9 to 4.4:1. So tonal chips, buttons and alerts draw their
+    // text in on-surface and keep the color for the tint and icon
+    // (resources/scss/VChip.scss, VBtn.scss, VAlert.scss).
     accent: "#82B1FF",
     error: "#C62828",
     info: "#0369A1",

@@ -42,6 +42,35 @@ export const PRIORITY_COLORS: Record<string, string> = {
   low: 'default', normal: 'info', high: 'warning', urgent: 'error',
 }
 
+/**
+ * What a status MEANS, independent of what color a project paints it.
+ *
+ * Modules name the meaning; the host maps meaning to brand once in its Vuetify
+ * theme. `neutral` deliberately draws no status rail, so a board is quiet until
+ * something actually needs a person. See docs/theming.md.
+ */
+export type StatusMeaning = 'neutral' | 'active' | 'attention' | 'blocked' | 'done'
+
+export const STATUS_MEANING: Record<TaskStatus, StatusMeaning> = {
+  todo:        'neutral',
+  in_progress: 'active',
+  blocked:     'blocked',
+  done:        'done',
+  cancelled:   'neutral',
+}
+
+/**
+ * Passed to AppStatusBadge as its `map`. An empty color means "inherit" — the
+ * chip renders in on-surface rather than a palette gray that ignores the theme.
+ */
+export const STATUS_BADGE_MAP: Record<string, {color: string, icon?: string, label?: string}> = {
+  todo:        {color: '',        icon: 'radio_button_unchecked', label: STATUS_LABELS.todo},
+  in_progress: {color: 'primary', icon: 'autorenew',              label: STATUS_LABELS.in_progress},
+  blocked:     {color: 'error',   icon: 'block',                  label: STATUS_LABELS.blocked},
+  done:        {color: 'success', icon: 'task_alt',               label: STATUS_LABELS.done},
+  cancelled:   {color: '',        icon: 'cancel',                 label: STATUS_LABELS.cancelled},
+}
+
 export default function useTasks(defaults: Record<string, unknown> = {}) {
   const {$http, $error} = useHttp()
 

@@ -12,7 +12,7 @@ From `AppServiceProvider::boot()`:
 app(\Modules\Onboarding\Support\OnboardingRegistry::class)->register(
     key:           'profile',
     label:         'Complete your profile',
-    description:   'Add a name and a photo so colleagues recognise you.',
+    description:   'Add a name and a photo so colleagues recognize you.',
     route:         ['name' => 'profile.edit'],
     icon:          'account_circle',
     required:      true,

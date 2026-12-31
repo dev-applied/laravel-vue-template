@@ -235,7 +235,7 @@ export default defineComponent({
 
       <v-card-text
         id="global-search-results"
-        style="max-height: 60vh"
+        class="module-scroll-panel"
         role="listbox"
         aria-label="Search results"
       >
@@ -315,3 +315,12 @@ export default defineComponent({
     </v-card>
   </v-dialog>
 </template>
+
+<style scoped lang="scss">
+/* Results panel. Caps at a fraction of the viewport so the list scrolls
+   instead of running off the bottom of the screen. */
+.module-scroll-panel {
+  max-height: var(--v-module-panel-max-h, 60vh);
+  overflow-y: auto;
+}
+</style>

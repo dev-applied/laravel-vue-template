@@ -41,7 +41,7 @@ trait Favoritable
     public function scopeFavoritedBy(Builder $query, ?User $user): Builder
     {
         if ($user === null) {
-            // Fail closed: no user means no favourites, not everyone's.
+            // Fail closed: no user means no favorites, not everyone's.
             return $query->whereRaw('1 = 0');
         }
 
@@ -49,7 +49,7 @@ trait Favoritable
     }
 
     /**
-     * Eager-load just this user's favourite rows.
+     * Eager-load just this user's favorite rows.
      *
      * `with('favorites')` would load EVERY user's, which is both a pointless
      * amount of data and a disclosure — the count of who else starred a record

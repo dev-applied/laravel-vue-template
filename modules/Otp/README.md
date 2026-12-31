@@ -125,7 +125,7 @@ being spammed with codes; per IP stops one machine enumerating many
 identifiers. Either alone leaves the other attack open.
 
 **A successful verification clears the throttle.** Making someone wait out a
-limit they triggered by mistyping punishes the wrong behaviour.
+limit they triggered by mistyping punishes the wrong behavior.
 
 **`random_int`, not `rand`.** A predictable generator makes the whole flow
 theatre.
@@ -141,7 +141,7 @@ a laptop does not step up a phone signed in as the same person — which is the
 whole threat model, a session left open somewhere else.
 
 **A login code does not satisfy a step-up.** Different purposes are different
-codes; otherwise the code emailed to sign in also authorises deleting the
+codes; otherwise the code emailed to sign in also authorizes deleting the
 account.
 
 ## Frontend

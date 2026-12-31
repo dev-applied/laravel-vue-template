@@ -33,7 +33,7 @@ class FavoriteResource extends JsonResource
             'type'        => app(FavoritableRegistry::class)->aliasForType($this->favoritable_type),
             'favoritedAt' => $this->created_at,
 
-            // A favourite outlives a hard-deleted target, so this is nullable
+            // A favorite outlives a hard-deleted target, so this is nullable
             // by design rather than by accident. The list renders those as
             // "no longer available" instead of failing on the whole page.
             'record' => $this->when(

@@ -1,4 +1,6 @@
 <script lang="ts">
+import AppStatusBadge from "@/components/AppStatusBadge.vue"
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
@@ -15,9 +17,16 @@ interface SmsRow {
 
 export default defineComponent({
   name: "SmsLogPage",
-  components: {AppEmptyState, AppTimeAgo},
+  components: {AppStatusBadge, AppPageHeader, AppEmptyState, AppTimeAgo},
   data() {
     return {
+      // Delivery outcome as a MEANING. Was a bare v-chip with a color
+      // lookup, giving this module its own status vocabulary and no icon.
+      STATUS_MAP: {
+        accepted:   {color: "success", icon: "check_circle"},
+        suppressed: {color: "warning", icon: "block"},
+        failed:     {color: "error",   icon: "error"},
+      },
       messages: [] as SmsRow[],
       loading: false,
       forbidden: false,
@@ -57,51 +66,53 @@ export default defineComponent({
 
       this.messages = response.data.data
     },
-    colour(status: string): string {
-      return {accepted: "success", suppressed: "warning", failed: "error"}[status] ?? "default"
-    },
   },
 })
 </script>
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <h1 class="text-headline-small text-md-headline-medium mb-0">
-        SMS log
-      </h1>
-      <v-spacer />
+    <AppPageHeader title="SMS log">
       <!-- Filters and Refresh only for someone who may read the log. -->
-      <template v-if="!forbidden">
-        <v-text-field
-          v-model="search"
-          density="compact"
-          hide-details
-          placeholder="Phone number"
-          prepend-inner-icon="search"
-          style="max-width: 220px"
-          aria-label="Filter by phone number"
-          @keyup.enter="load"
-        />
-        <v-select
-          v-model="status"
-          :items="statuses"
-          clearable
-          density="compact"
-          hide-details
-          placeholder="Any status"
-          style="max-width: 220px"
-          aria-label="Filter by status"
-          @update:model-value="load"
-        />
+      <template
+        v-if="!forbidden"
+        #actions
+      >
         <v-btn
-          variant="text"
           prepend-icon="refresh"
+          variant="text"
           @click="load"
         >
           Refresh
         </v-btn>
       </template>
+    </AppPageHeader>
+
+    <div
+      v-if="!forbidden"
+      class="module-filters"
+    >
+      <v-text-field
+        v-model="search"
+        aria-label="Filter by phone number"
+        class="module-field"
+        density="compact"
+        hide-details
+        placeholder="Phone number"
+        prepend-inner-icon="search"
+        @keyup.enter="load"
+      />
+      <v-select
+        v-model="status"
+        aria-label="Filter by status"
+        class="module-field"
+        clearable
+        density="compact"
+        hide-details
+        :items="statuses"
+        placeholder="Any status"
+        @update:model-value="load"
+      />
     </div>
 
     <v-card :loading="loading">
@@ -133,13 +144,11 @@ export default defineComponent({
               </div>
             </td>
             <td>
-              <v-chip
-                :color="colour(row.status)"
+              <AppStatusBadge
+                :map="STATUS_MAP"
                 size="small"
-                label
-              >
-                {{ row.status }}
-              </v-chip>
+                :value="row.status"
+              />
             </td>
             <td>{{ row.driver }}</td>
             <td><AppTimeAgo :value="row.created_at" /></td>
@@ -163,3 +172,29 @@ export default defineComponent({
     </v-card>
   </v-container>
 </template>
+
+<style scoped lang="scss">
+/* Filters are controls, not content, so they sit in a recessed strip rather
+   than a card. They were briefly inside AppPageHeader's #actions slot, which
+   is a ms-auto button area — the fields flexed and wrapped into a narrow
+   column stacked down the right-hand side of the page. */
+.module-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--v-module-gutter, 16px);
+  padding: calc(var(--v-module-gutter, 16px) * 0.75) var(--v-module-gutter, 16px);
+  margin-bottom: var(--v-module-gutter, 16px);
+  border-radius: var(--v-module-card-radius, 12px);
+  background: rgba(var(--v-theme-on-surface), var(--v-module-surface-sunken, 0.04));
+}
+
+/* Filter and toolbar fields. These were pinned to magic pixel widths — 170px
+   here, 260px there — chosen against one screen and wrong at every breakpoint
+   they were not measured at. They now grow into whatever space there is and
+   stop at a readable maximum. */
+.module-field {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+</style>

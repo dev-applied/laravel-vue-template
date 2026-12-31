@@ -88,7 +88,7 @@ reopening clears it. A reopened task carrying a completion date makes every
 "finished this week" report wrong.
 
 **A closed task is never overdue,** however late it was finished. Otherwise the
-done column is permanently red and people stop reading the colour.
+done column is permanently red and people stop reading the color.
 
 **Re-saving a task does not re-notify its owner.** `TaskAssigned` fires only
 when it actually changes hands, and `TaskCompleted` only on the transition.

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 /**
- * The allow-list of models that can be favourited.
+ * The allow-list of models that can be favorited.
  *
  * The endpoint takes a model type from the request, so without this a caller
  * could star any Eloquent class in the app — including ones whose ids they
@@ -16,7 +16,7 @@ use RuntimeException;
  *
  *   $registry->register('article', Article::class, ability: 'view');
  *
- * The `ability` is not decoration. A favourite is readable back: the list
+ * The `ability` is not decoration. A favorite is readable back: the list
  * endpoint returns a label for each starred record. Without an authorization
  * check, starring is a way to read the title of anything you can name, and
  * un-starring tells you whether it existed. It defaults to 'view' for that
@@ -61,10 +61,10 @@ class FavoritableRegistry
     /**
      * The alias for a stored morph class.
      *
-     * Takes the class NAME rather than an instance, because a favourite
+     * Takes the class NAME rather than an instance, because a favorite
      * outlives a hard-deleted target: the row still knows what it pointed at,
      * but the relation resolves to null. Reading the alias off the instance
-     * meant one deleted record 500'd the entire favourites list.
+     * meant one deleted record 500'd the entire favorites list.
      */
     public function aliasForType(string $class): ?string
     {

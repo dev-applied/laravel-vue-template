@@ -1,4 +1,5 @@
 <script lang="ts">
+import AppPageHeader from "@/components/AppPageHeader.vue"
 import {defineComponent} from "vue"
 import AppTimeAgo from "@/components/AppTimeAgo.vue"
 import AppEmptyState from "@/components/AppEmptyState.vue"
@@ -7,7 +8,7 @@ import type {ExportRecord} from "@modules/Exports/resources/ts/composables/useEx
 /** History of this user's exports, with re-download and cleanup. */
 export default defineComponent({
   name: "ExportsPage",
-  components: {AppTimeAgo, AppEmptyState},
+  components: {AppPageHeader, AppTimeAgo, AppEmptyState},
   data() {
     return {
       exports: [] as ExportRecord[],
@@ -51,19 +52,17 @@ export default defineComponent({
 
 <template>
   <v-container>
-    <div class="d-flex align-center flex-wrap mb-4 ga-2">
-      <h1 class="text-headline-large">
-        Exports
-      </h1>
-      <v-spacer />
-      <v-btn
-        variant="text"
-        prepend-icon="refresh"
-        @click="load"
-      >
-        Refresh
-      </v-btn>
-    </div>
+    <AppPageHeader title="Exports">
+      <template #actions>
+        <v-btn
+          variant="text"
+          prepend-icon="refresh"
+          @click="load"
+        >
+          Refresh
+        </v-btn>
+      </template>
+    </AppPageHeader>
 
     <v-card :loading="loading">
       <v-table v-if="exports.length">

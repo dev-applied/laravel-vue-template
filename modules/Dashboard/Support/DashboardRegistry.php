@@ -56,6 +56,21 @@ class DashboardRegistry
     }
 
     /** @return array<int, DashboardWidget> ordered */
+    /**
+     * Drop every registered widget.
+     *
+     * Exists for tests. A module test that asserts on the registry's contents
+     * is asserting on the HOST PROJECT's registrations too — the registry is a
+     * singleton and every provider has already run by the time a test starts.
+     * Nine tests here passed against an empty app and failed the moment a real
+     * project registered its own widgets, reporting the project's correct
+     * configuration as a module failure.
+     */
+    public function flush(): void
+    {
+        $this->widgets = [];
+    }
+
     public function all(): array
     {
         $widgets = array_values($this->widgets);
